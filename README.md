@@ -1,13 +1,19 @@
-# Bloc de notas (Adwaita) – versión nativa para Windows
+# Bloc de notas (Rust + Slint, Material 3 Expressive)
 
-Programa nativo de Windows (C# · WPF · .NET 8) con el aspecto de GNOME/Adwaita.
+Versión nativa del bloc de notas, sin navegador ni WebView. Un solo `.exe`.
 
+## Compilar el .exe en Windows con GitHub
+1. Sube TODO el contenido de esta carpeta a tu repositorio (incluida la carpeta `.github`; si no se sube
+   arrastrando, usa *Add file → Create new file* y crea `.github/workflows/build.yml` pegando su contenido).
+2. Ve a la pestaña **Actions** → «Compilar para Windows» → espera el check verde (la primera vez tarda ~8 min).
+3. Entra a la ejecución y baja el artefacto **bloc-de-notas-windows** (un .zip con `bloc-de-notas.exe`).
+
+## Compilar en tu PC (opcional)
+Instala Rust desde https://rustup.rs y ejecuta `cargo run --release`.
+
+## Datos
+Las notas, la papelera y los ajustes se guardan en `%APPDATA%\BlocDeNotas\datos.json`.
 
 ## Atajos
-Ctrl+N nueva · Ctrl+W cerrar pestaña · Ctrl+S guardar · Ctrl+Mayús+S guardar como · Ctrl+O abrir ·
-Ctrl+F buscar · Ctrl+B barra lateral · Ctrl+D a la papelera · Ctrl+Tab cambiar de pestaña.
-También puedes arrastrar archivos a la ventana para abrirlos.
-
-## Ajuste posible
-Si al maximizar la ventana ves un borde vacío o se corta en los bordes, cambia `MaxInset` en
-`MainWindow.xaml.cs`.
+Ctrl+N nueva · Ctrl+W cerrar pestaña · Ctrl+S guardar · Ctrl+Shift+S guardar como · Ctrl+O abrir ·
+Ctrl+F buscar · Ctrl+D mover a la papelera · Ctrl+B barra lateral

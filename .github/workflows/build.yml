@@ -2,42 +2,19 @@ name: Compilar para Windows
 
 on:
   push:
-    branches: [main, master]
-    tags: ['v*']
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     steps:
-      - name: Descargar el código
-        uses: actions/checkout@v4
-
-      - name: Instalar .NET 8
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
-
-      - name: Compilar el .exe
-        run: >
-          dotnet publish AdwaitaNotes/AdwaitaNotes.csproj
-          -c Release -r win-x64 --self-contained true
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true
-          -o publish
-
-      - name: Guardar el .exe como archivo descargable
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compilar (release)
+        run: cargo build --release
+      - name: Subir el .exe
         uses: actions/upload-artifact@v4
         with:
-          name: BlocDeNotas-Windows
-          path: publish/BlocDeNotas.exe
-
-      - name: Publicar en Releases
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: publish/BlocDeNotas.exe
+          name: bloc-de-notas-windows
+          path: target/release/bloc-de-notas.exe

@@ -1,0 +1,25 @@
+[package]
+name = "bloc-de-notas"
+version = "1.0.0"
+edition = "2021"
+description = "Bloc de notas con Material Design 3 Expressive, escrito en Rust con Slint"
+
+[[bin]]
+name = "bloc-de-notas"
+path = "src/main.rs"
+
+[dependencies]
+slint = "1.19.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

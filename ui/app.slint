@@ -1,0 +1,1290 @@
+import { Palette } from "std-widgets.slint";
+
+import "../assets/fonts/Roboto_400Regular.ttf";
+import "../assets/fonts/Roboto_500Medium.ttf";
+import "../assets/fonts/Roboto_700Bold.ttf";
+import "../assets/fonts/RobotoMono_400Regular.ttf";
+import "../assets/fonts/RobotoMono_500Medium.ttf";
+import "../assets/fonts/RobotoMono_700Bold.ttf";
+
+export struct TabItem { id: int, title: string, dirty: bool }
+export struct NoteRow { id: int, title: string, preview: string, date: string, active: bool }
+export struct TrashRow { id: int, title: string, left: string, armed: bool }
+export struct Tok { text: string, col: int, kind: int }
+export struct LineRow { toks: [Tok] }
+
+// ───────────────────────── Paleta Material 3 ─────────────────────────
+export global Pal {
+    in-out property <int> mode: 0; // 0 auto · 1 claro · 2 oscuro
+    in-out property <float> opacity: 0.96;
+    out property <bool> dark: mode == 2 || (mode == 0 && Palette.color-scheme == ColorScheme.dark);
+
+    out property <color> primary: dark ? #a8c7fa : #0b57d0;
+    out property <color> on-primary: dark ? #062e6f : #ffffff;
+    out property <color> primary-container: dark ? #0842a0 : #d3e3fd;
+    out property <color> on-primary-container: dark ? #d3e3fd : #041e49;
+    out property <color> secondary-container: dark ? #3b4858 : #d7e3f8;
+    out property <color> on-secondary-container: dark ? #d7e3f8 : #101c2b;
+    out property <color> tertiary-container: dark ? #6b2b46 : #ffd9e3;
+    out property <color> on-tertiary-container: dark ? #ffd9e3 : #3a0722;
+    out property <color> error: dark ? #f2b8b5 : #b3261e;
+    out property <color> error-container: dark ? #8c1d18 : #f9dedc;
+    out property <color> warn: dark ? #ffb870 : #9a4a00;
+    out property <color> surface: (dark ? #101418 : #f8f9ff).with-alpha(opacity);
+    out property <color> surface-solid: dark ? #101418 : #f8f9ff;
+    out property <color> on-surface: dark ? #e1e2e9 : #191c20;
+    out property <color> on-surface-variant: dark ? #c4c6d0 : #43474e;
+    out property <color> outline: dark ? #8e9099 : #74777f;
+    out property <color> outline-variant: dark ? #43474e : #c4c6d0;
+    out property <color> sc-low: (dark ? #191c20 : #f2f3fa).with-alpha(opacity);
+    out property <color> sc: dark ? #1d2024 : #eceef4;
+    out property <color> sc-high: dark ? #272a2f : #e6e8ee;
+    out property <color> sc-highest: dark ? #32353a : #e1e2e9;
+    out property <color> inverse-surface: dark ? #e1e2e9 : #2e3135;
+    out property <color> inverse-on-surface: dark ? #2e3135 : #eff0f7;
+    out property <color> inverse-primary: dark ? #0b57d0 : #a8c7fa;
+    out property <color> scrim: dark ? #00000080 : #00000052;
+
+    pure public function syn(k: int) -> color {
+        if (k == 1) { return dark ? #dc8add : #813d9c; }
+        if (k == 2) { return dark ? #8ff0a4 : #1e7a4d; }
+        if (k == 3) { return dark ? #9a9ca3 : #6f7279; }
+        if (k == 4) { return dark ? #ffbe6f : #b04a00; }
+        if (k == 5) { return dark ? #a8c7fa : #0b57d0; }
+        if (k == 6) { return dark ? #ff938a : #a51d2d; }
+        return on-surface;
+    }
+}
+
+global Ic {
+    out property <image> add: @image-url("../assets/icons/add.svg");
+    out property <image> check: @image-url("../assets/icons/check.svg");
+    out property <image> close: @image-url("../assets/icons/close.svg");
+    out property <image> copy: @image-url("../assets/icons/content_copy.svg");
+    out property <image> square: @image-url("../assets/icons/crop_square.svg");
+    out property <image> delete: @image-url("../assets/icons/delete.svg");
+    out property <image> delete-forever: @image-url("../assets/icons/delete_forever.svg");
+    out property <image> description: @image-url("../assets/icons/description.svg");
+    out property <image> restore-win: @image-url("../assets/icons/filter_none.svg");
+    out property <image> folder-open: @image-url("../assets/icons/folder_open.svg");
+    out property <image> down: @image-url("../assets/icons/keyboard_arrow_down.svg");
+    out property <image> up: @image-url("../assets/icons/keyboard_arrow_up.svg");
+    out property <image> panel: @image-url("../assets/icons/left_panel_close.svg");
+    out property <image> restore: @image-url("../assets/icons/restore_from_trash.svg");
+    out property <image> save: @image-url("../assets/icons/save.svg");
+    out property <image> save-as: @image-url("../assets/icons/save_as.svg");
+    out property <image> search: @image-url("../assets/icons/search.svg");
+    out property <image> minimize: @image-url("../assets/icons/minimize.svg");
+    out property <image> settings: @image-url("../assets/icons/settings.svg");
+}
+
+// Easing "spring" de Material 3 Expressive
+global Spring {
+    out property <easing> fast: cubic-bezier(0.38, 1.21, 0.22, 1);
+    out property <easing> bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+// ───────────────────────── Componentes ─────────────────────────
+component IconBtn inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint: Pal.on-surface-variant;
+    in property <length> size: 40px;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    in property <color> hover-tint: Pal.on-surface;
+    callback clicked;
+    out property <bool> hovered: ta.has-hover;
+    width: size;
+    height: size;
+    border-radius: ta.pressed ? 10px : (ta.has-hover ? size * 0.34 : size / 2);
+    background: root.active ? Pal.secondary-container : (ta.pressed ? hover-tint.with-alpha(0.14) : (ta.has-hover ? hover-tint.with-alpha(0.08) : transparent));
+    opacity: enabled ? 1 : 0.38;
+    animate border-radius { duration: 350ms; easing: Spring.fast; }
+    animate background { duration: 120ms; }
+    Image {
+        source: root.icon;
+        width: 24px;
+        height: 24px;
+        colorize: root.active ? Pal.on-secondary-container : root.tint;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component FilledBtn inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> bg: Pal.primary;
+    in property <color> fg: Pal.on-primary;
+    in property <bool> tonal: false;
+    callback clicked;
+    height: 40px;
+    min-width: 64px;
+    border-radius: ta.pressed ? 12px : (ta.has-hover ? 16px : 20px);
+    background: bg;
+    animate border-radius { duration: 350ms; easing: Spring.fast; }
+    Rectangle {
+        background: ta.pressed ? fg.with-alpha(0.14) : (ta.has-hover ? fg.with-alpha(0.08) : transparent);
+        border-radius: parent.border-radius;
+    }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon.width > 0: Image {
+            source: root.icon;
+            colorize: root.fg;
+            width: 20px;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: root.text;
+            color: root.fg;
+            font-size: 14px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component TextBtn inherits Rectangle {
+    in property <string> text;
+    in property <color> fg: Pal.primary;
+    callback clicked;
+    height: 40px;
+    border-radius: ta.has-hover ? 14px : 20px;
+    background: ta.pressed ? fg.with-alpha(0.14) : (ta.has-hover ? fg.with-alpha(0.08) : transparent);
+    animate border-radius { duration: 300ms; easing: Spring.fast; }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        Text { text: root.text; color: root.fg; font-size: 14px; font-weight: 500; vertical-alignment: center; }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Segmented inherits Rectangle {
+    in property <[string]> items;
+    in property <int> current;
+    callback picked(int);
+    height: 40px;
+    HorizontalLayout {
+        spacing: 2px;
+        for it[i] in root.items: Rectangle {
+            property <bool> sel: i == root.current;
+            background: sel ? Pal.secondary-container : (t.has-hover ? Pal.on-surface.with-alpha(0.08) : transparent);
+            border-width: sel ? 0px : 1px;
+            border-color: Pal.outline;
+            border-radius: sel ? 20px : 10px;
+            animate border-radius { duration: 380ms; easing: Spring.bouncy; }
+            animate background { duration: 150ms; }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                padding-left: 8px;
+                padding-right: 8px;
+                if sel: Image {
+                    source: Ic.check;
+                    colorize: Pal.on-secondary-container;
+                    width: 18px;
+                    height: 18px;
+                    y: (parent.height - self.height) / 2;
+                }
+                Text {
+                    text: it;
+                    color: sel ? Pal.on-secondary-container : Pal.on-surface;
+                    font-size: 13px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+            }
+            t := TouchArea { mouse-cursor: pointer; clicked => { root.picked(i); } }
+        }
+    }
+}
+
+component Toggle inherits Rectangle {
+    in-out property <bool> on;
+    callback toggled(bool);
+    width: 52px;
+    height: 32px;
+    border-radius: 16px;
+    background: on ? Pal.primary : Pal.sc-highest;
+    border-width: on ? 0px : 2px;
+    border-color: Pal.outline;
+    animate background { duration: 200ms; }
+    Rectangle {
+        width: ta.pressed ? 28px : (root.on ? 24px : 16px);
+        height: self.width;
+        border-radius: self.width / 2;
+        x: root.on ? parent.width - self.width - 4px : (32px - self.height) / 2 - 2px;
+        y: (parent.height - self.height) / 2;
+        background: root.on ? Pal.on-primary : Pal.outline;
+        animate x { duration: 350ms; easing: Spring.bouncy; }
+        animate width { duration: 250ms; easing: Spring.fast; }
+        if root.on: Image {
+            source: Ic.check;
+            colorize: Pal.primary;
+            width: 16px;
+            height: 16px;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.on = !root.on;
+            root.toggled(root.on);
+        }
+    }
+}
+
+component Slide inherits Rectangle {
+    in-out property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    callback changed(float);
+    height: 44px;
+    property <float> frac: (value - minimum) / (maximum - minimum);
+    property <length> hx: 8px + (self.width - 16px) * frac;
+    // pista inactiva
+    Rectangle {
+        y: (parent.height - 16px) / 2;
+        height: 16px;
+        border-radius: 8px;
+        background: Pal.secondary-container;
+    }
+    // pista activa
+    Rectangle {
+        y: (parent.height - 16px) / 2;
+        width: root.hx - 6px;
+        height: 16px;
+        border-radius: 8px;
+        background: Pal.primary;
+    }
+    // manija
+    Rectangle {
+        x: root.hx - self.width / 2;
+        y: (parent.height - self.height) / 2;
+        width: ta.pressed ? 2px : 4px;
+        height: 44px;
+        border-radius: 2px;
+        background: Pal.primary;
+        animate width { duration: 200ms; easing: Spring.fast; }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        function upd() {
+            root.value = root.minimum + (root.maximum - root.minimum) * max(0, min(1, (self.mouse-x - 8px) / (root.width - 16px)));
+            root.changed(root.value);
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { upd(); }
+        }
+        moved => { if (self.pressed) { upd(); } }
+    }
+}
+
+component TabChip inherits Rectangle {
+    in property <string> title;
+    in property <bool> active;
+    in property <bool> dirty;
+    callback select;
+    callback close;
+    callback renamed(string);
+    property <bool> renaming: false;
+    height: 40px;
+    background: active ? Pal.surface-solid : (ta.has-hover ? Pal.on-surface.with-alpha(0.06) : transparent);
+    animate background { duration: 150ms; }
+    // línea azul superior
+    Rectangle {
+        y: 0;
+        height: root.active ? 3px : 0px;
+        background: Pal.primary;
+        animate height { duration: 300ms; easing: Spring.fast; }
+    }
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: Pal.outline-variant;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 6px;
+        spacing: 4px;
+        if !root.renaming: Text {
+            text: root.title;
+            color: root.active ? Pal.on-surface : Pal.on-surface-variant;
+            font-size: 13px;
+            font-weight: root.active ? 500 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.renaming: Rectangle {
+            horizontal-stretch: 1;
+            Rectangle {
+                height: 28px;
+                border-radius: 6px;
+                border-width: 2px;
+                border-color: Pal.primary;
+                background: Pal.sc-high;
+                ti := TextInput {
+                    x: 6px;
+                    width: parent.width - 12px;
+                    text: root.title;
+                    font-size: 13px;
+                    color: Pal.on-surface;
+                    selection-background-color: Pal.primary-container;
+                    selection-foreground-color: Pal.on-primary-container;
+                    vertical-alignment: center;
+                    single-line: true;
+                    init => { self.focus(); self.select-all(); }
+                    accepted => {
+                        root.renaming = false;
+                        root.renamed(self.text);
+                    }
+                    key-pressed(e) => {
+                        if (e.text == Key.Escape) { root.renaming = false; return accept; }
+                        reject
+                    }
+                }
+            }
+        }
+        if root.dirty && !root.renaming: Rectangle {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: Pal.warn;
+            y: (parent.height - 8px) / 2;
+        }
+        Rectangle {
+            width: 28px;
+            IconBtn {
+                size: 28px;
+                icon: Ic.close;
+                tint: Pal.on-surface-variant;
+                clicked => { root.close(); }
+            }
+        }
+    }
+    ta := TouchArea {
+        z: -1;
+        mouse-cursor: pointer;
+        clicked => { root.select(); }
+        double-clicked => { root.renaming = true; }
+    }
+}
+
+component NoteItem inherits Rectangle {
+    in property <string> title;
+    in property <string> preview;
+    in property <string> date;
+    in property <bool> active;
+    callback open;
+    callback remove;
+    height: 64px;
+    border-radius: ta.has-hover || active ? 20px : 16px;
+    background: active ? Pal.secondary-container : (ta.has-hover ? Pal.on-surface.with-alpha(0.08) : transparent);
+    animate border-radius { duration: 350ms; easing: Spring.fast; }
+    animate background { duration: 150ms; }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 8px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.title;
+                font-size: 15px;
+                font-weight: 500;
+                color: root.active ? Pal.on-secondary-container : Pal.on-surface;
+                overflow: elide;
+            }
+            Text {
+                text: root.date + (root.preview == "" ? "" : "  ·  " + root.preview);
+                font-size: 12px;
+                color: root.active ? Pal.on-secondary-container.with-alpha(0.8) : Pal.on-surface-variant;
+                overflow: elide;
+            }
+        }
+        Rectangle {
+            width: 40px;
+            opacity: (ta.has-hover || del.hovered) ? 1 : 0;
+            animate opacity { duration: 150ms; }
+            del := IconBtn {
+                icon: Ic.delete;
+                tint: Pal.error;
+                hover-tint: Pal.error;
+                clicked => { root.remove(); }
+            }
+        }
+    }
+}
+
+component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> body;
+    in property <string> primary;
+    in property <string> secondary;
+    in property <string> cancel: "Cancelar";
+    callback action(int);
+    background: Pal.scrim;
+    TouchArea { clicked => { root.action(0); } }
+    Rectangle {
+        width: min(400px, parent.width - 48px);
+        height: col.preferred-height;
+        border-radius: 28px;
+        background: Pal.sc-high;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000066;
+        drop-shadow-offset-y: 8px;
+        TouchArea { }
+        col := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text { text: root.title; font-size: 24px; color: Pal.on-surface; font-weight: 500; }
+            Text { text: root.body; font-size: 14px; color: Pal.on-surface-variant; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                TextBtn { text: root.primary; clicked => { root.action(1); } }
+                if root.secondary != "": TextBtn { text: root.secondary; fg: Pal.on-surface-variant; clicked => { root.action(2); } }
+                TextBtn { text: root.cancel; fg: Pal.on-surface-variant; clicked => { root.action(0); } }
+            }
+        }
+    }
+}
+
+// ───────────────────────── Editor ─────────────────────────
+component EditorView inherits Rectangle {
+    in property <bool> code: false;
+    in property <bool> narrow: false;
+    in property <bool> hl: false; // capa de colores activa
+    in property <[LineRow]> lines;
+    in-out property <string> text;
+    callback edited(string);
+    callback cursor(int);
+    out property <bool> has-focus: ti.has-focus;
+    public function focus-editor() { ti.focus(); }
+    public function select(a: int, b: int) {
+        ti.focus();
+        ti.set-selection-offsets(a, b);
+    }
+    public function copy-all() {
+        ti.select-all();
+        ti.copy();
+        ti.clear-selection();
+    }
+    public function undo() { ti.undo(); }
+
+    property <length> fsz: code ? 14px : 16px;
+    property <string> ff: code ? "Roboto Mono" : "Roboto";
+    property <length> pad: narrow ? max(24px, (self.width - 760px) / 2) : 24px;
+    property <length> line-h: meas.preferred-height / 2;
+    property <length> char-w: meas2.preferred-width / 20;
+    property <length> caret-x;
+    property <length> caret-y;
+    property <bool> blink: true;
+
+    meas := Text { text: "M\nM"; font-size: root.fsz; font-family: root.ff; x: -2000px; opacity: 0; }
+    meas2 := Text { text: "MMMMMMMMMMMMMMMMMMMM"; font-size: root.fsz; font-family: root.ff; x: -2000px; opacity: 0; }
+
+    Timer {
+        interval: 530ms;
+        running: ti.has-focus && root.hl;
+        triggered => { root.blink = !root.blink; }
+    }
+
+    fl := Flickable {
+        content-width: root.code ? ti.x + ti.width + root.pad : self.width;
+        content-height: ti.y + ti.height + 24px;
+
+        // capa de colores
+        if root.hl: Rectangle {
+            x: ti.x;
+            y: ti.y;
+            width: ti.width;
+            height: ti.height;
+            for line[li] in root.lines: Rectangle {
+                y: li * root.line-h;
+                height: root.line-h;
+                for t in line.toks: Text {
+                    x: t.col * root.char-w;
+                    text: t.text;
+                    font-size: root.fsz;
+                    font-family: root.ff;
+                    color: Pal.syn(t.kind);
+                    font-weight: t.kind == 1 ? 500 : 400;
+                }
+            }
+        }
+
+        ti := TextInput {
+            x: root.pad;
+            y: 16px;
+            width: root.code ? max(fl.width - 2 * root.pad, self.preferred-width + 40px) : fl.width - 2 * root.pad;
+            height: max(fl.height - 40px, self.preferred-height);
+            single-line: false;
+            wrap: root.code ? no-wrap : word-wrap;
+            text <=> root.text;
+            font-size: root.fsz;
+            font-family: root.ff;
+            color: root.hl ? transparent : Pal.on-surface;
+            selection-background-color: Pal.primary-container;
+            selection-foreground-color: Pal.on-primary-container;
+            page-height: fl.height;
+            edited => { root.edited(self.text); }
+            cursor-position-changed(cp) => {
+                root.cursor(self.cursor-position-byte-offset);
+                root.caret-x = cp.x;
+                root.caret-y = cp.y;
+                root.blink = true;
+                if (self.y + cp.y + fl.content-y < 0) {
+                    fl.content-y = min(0px, -(self.y + cp.y));
+                } else if (self.y + cp.y + root.line-h + fl.content-y > fl.height) {
+                    fl.content-y = min(0px, fl.height - (self.y + cp.y + root.line-h) - 8px);
+                }
+                if (root.code) {
+                    if (self.x + cp.x + fl.content-x < 0) {
+                        fl.content-x = min(0px, -(self.x + cp.x) + 40px);
+                    } else if (self.x + cp.x + fl.content-x > fl.width - 20px) {
+                        fl.content-x = min(0px, fl.width - (self.x + cp.x) - 40px);
+                    }
+                }
+            }
+        }
+
+        // cursor propio (el nativo se dibuja con el color del texto, que es transparente)
+        if root.hl && ti.has-focus: Rectangle {
+            x: ti.x + root.caret-x;
+            y: ti.y + root.caret-y;
+            width: 2px;
+            height: root.line-h;
+            background: Pal.primary;
+            opacity: root.blink ? 1 : 0;
+        }
+
+        if root.text == "" && ti.preedit-text == "": Text {
+            x: ti.x;
+            y: ti.y;
+            text: "Empieza a escribir…";
+            font-size: root.fsz;
+            font-family: root.ff;
+            color: Pal.on-surface-variant.with-alpha(0.6);
+        }
+    }
+
+    // barra de desplazamiento fina
+    Rectangle {
+        x: parent.width - 10px;
+        y: 4px + (parent.height - 8px - self.height) * (fl.content-height <= fl.height ? 0 : -fl.content-y / (fl.content-height - fl.height));
+        width: 6px;
+        height: max(32px, (parent.height - 8px) * fl.height / max(fl.height, fl.content-height));
+        border-radius: 3px;
+        background: Pal.outline.with-alpha(0.5);
+        visible: fl.content-height > fl.height + 1px;
+    }
+}
+
+// ───────────────────────── Ventana principal ─────────────────────────
+export component AppWindow inherits Window {
+    // estado (lo escribe Rust)
+    in property <[TabItem]> tabs;
+    in property <int> active-tab: -1;
+    in property <[NoteRow]> notes;
+    in property <[TrashRow]> trash;
+    in property <[LineRow]> lines;
+    in property <bool> hl-ready: false;
+    in property <string> doc-title: "";
+    in property <string> doc-subtitle: "";
+    in property <bool> has-doc: false;
+    in property <string> status-left: "";
+    in property <string> status-right: "";
+    in property <string> find-info: "";
+    in property <string> trash-count: "";
+    in-out property <string> editor-text;
+    in-out property <bool> sidebar-open: false;
+    in-out property <int> sidebar-view: 0;
+    in-out property <bool> settings-open: false;
+    in-out property <bool> narrow: false;
+    in-out property <bool> code-mode: false;
+    in-out property <bool> find-open: false;
+    in property <bool> trash-armed-all: false;
+
+    // diálogo
+    in property <bool> dialog-open: false;
+    in property <string> dialog-title;
+    in property <string> dialog-body;
+    in property <string> dialog-primary;
+    in property <string> dialog-secondary;
+    // aviso
+    in property <bool> toast-open: false;
+    in property <string> toast-text;
+    in property <string> toast-action;
+
+    callback new-note();
+    callback open-file();
+    callback save();
+    callback save-as();
+    callback close-tab(int);
+    callback select-tab(int);
+    callback rename-tab(int, string);
+    callback edited(string);
+    callback cursor-moved(int);
+    callback find-changed(string);
+    callback find-next(bool);
+    callback search-changed(string);
+    callback open-note(int);
+    callback delete-note(int);
+    callback delete-current();
+    callback restore-note(int);
+    callback purge-note(int);
+    callback empty-trash();
+    callback view-changed(int);
+    callback dialog-action(int);
+    callback toast-clicked();
+    callback prefs-changed();
+    callback window-close();
+
+    public function select-range(a: int, b: int) { editor.select(a, b); }
+    public function focus-editor() { editor.focus-editor(); }
+    public function focus-find() { find-field.focus(); find-field.select-all(); }
+    public function copy-all() { editor.copy-all(); }
+
+    title: "Bloc de notas";
+    icon: @image-url("../assets/icons/description.svg");
+    no-frame: true;
+    resize-border-width: 6px;
+    background: transparent;
+    default-font-family: "Roboto";
+    min-width: 760px;
+    min-height: 500px;
+    preferred-width: 1060px;
+    preferred-height: 700px;
+
+    forward-focus: fs;
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                if (root.dialog-open) { root.dialog-action(0); return accept; }
+                if (root.find-open) { root.find-open = false; editor.focus-editor(); return accept; }
+                return reject;
+            }
+            if (e.modifiers.control) {
+                if (e.text == "n" || e.text == "N") { root.new-note(); return accept; }
+                if (e.text == "w" || e.text == "W") { if (root.has-doc) { root.close-tab(root.tabs[root.active-tab].id); } return accept; }
+                if (e.text == "s") { root.save(); return accept; }
+                if (e.text == "S") { root.save-as(); return accept; }
+                if (e.text == "o" || e.text == "O") { root.open-file(); return accept; }
+                if (e.text == "d" || e.text == "D") { root.delete-current(); return accept; }
+                if (e.text == "b" || e.text == "B") { root.sidebar-open = !root.sidebar-open; return accept; }
+                if (e.text == "f" || e.text == "F") { root.find-open = true; find-field.focus(); find-field.select-all(); return accept; }
+            }
+            reject
+        }
+
+        Rectangle {
+            background: Pal.surface;
+            border-width: 1px;
+            border-color: Pal.outline-variant;
+            animate background { duration: 250ms; }
+
+            HorizontalLayout {
+                // ───── Barra lateral ─────
+                Rectangle {
+                    width: root.sidebar-open ? 320px : 0px;
+                    clip: true;
+                    animate width { duration: 420ms; easing: Spring.fast; }
+                    Rectangle {
+                        x: 0;
+                        width: 320px;
+                        background: Pal.sc-low;
+                        animate background { duration: 250ms; }
+                        Rectangle { x: parent.width - 1px; width: 1px; background: Pal.outline-variant; }
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 8px;
+                            // título
+                            HorizontalLayout {
+                                height: 64px;
+                                padding-left: 12px;
+                                spacing: 8px;
+                                Text {
+                                    text: root.sidebar-view == 0 ? "Notas" : "Papelera";
+                                    font-size: 34px;
+                                    font-weight: 700;
+                                    color: Pal.on-surface;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                }
+                                if root.sidebar-view == 1 && root.trash.length > 0: Rectangle {
+                                    width: 118px;
+                                    TextBtn {
+                                        y: (parent.height - self.height) / 2;
+                                        text: root.trash-armed-all ? "Confirmar" : "Vaciar";
+                                        fg: Pal.error;
+                                        clicked => { root.empty-trash(); }
+                                    }
+                                }
+                            }
+                            // búsqueda
+                            Rectangle {
+                                height: 48px;
+                                border-radius: 24px;
+                                background: Pal.sc-high;
+                                HorizontalLayout {
+                                    padding-left: 16px;
+                                    padding-right: 16px;
+                                    spacing: 12px;
+                                    Image {
+                                        source: Ic.search;
+                                        colorize: Pal.on-surface-variant;
+                                        width: 22px;
+                                        height: 22px;
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        search := TextInput {
+                                            width: parent.width;
+                                            height: parent.height;
+                                            vertical-alignment: center;
+                                            font-size: 15px;
+                                            color: Pal.on-surface;
+                                            selection-background-color: Pal.primary-container;
+                                            selection-foreground-color: Pal.on-primary-container;
+                                            edited => { root.search-changed(self.text); }
+                                        }
+                                        if search.text == "": Text {
+                                            x: 0px;
+                                            width: parent.width;
+                                            text: root.sidebar-view == 0 ? "Buscar en las notas" : "Buscar en la papelera";
+                                            font-size: 15px;
+                                            color: Pal.on-surface-variant;
+                                            horizontal-alignment: left;
+                                            vertical-alignment: center;
+                                            height: parent.height;
+                                        }
+                                    }
+                                }
+                            }
+                            Segmented {
+                                items: ["Notas", "Papelera"];
+                                current: root.sidebar-view;
+                                picked(i) => { root.sidebar-view = i; root.view-changed(i); }
+                            }
+                            // listas
+                            Flickable {
+                                vertical-stretch: 1;
+                                content-height: lst.preferred-height;
+                                lst := VerticalLayout {
+                                    spacing: 4px;
+                                    alignment: start;
+                                    if root.sidebar-view == 0: VerticalLayout {
+                                        spacing: 4px;
+                                        for n in root.notes: NoteItem {
+                                            title: n.title;
+                                            preview: n.preview;
+                                            date: n.date;
+                                            active: n.active;
+                                            open => { root.open-note(n.id); }
+                                            remove => { root.delete-note(n.id); }
+                                        }
+                                        if root.notes.length == 0: Text {
+                                            text: search.text == "" ? "Aún no hay notas guardadas" : "Sin resultados";
+                                            color: Pal.on-surface-variant;
+                                            font-size: 14px;
+                                            horizontal-alignment: center;
+                                            height: 80px;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    if root.sidebar-view == 1: VerticalLayout {
+                                        spacing: 4px;
+                                        for n in root.trash: Rectangle {
+                                            height: 64px;
+                                            border-radius: 16px;
+                                            HorizontalLayout {
+                                                padding-left: 16px;
+                                                padding-right: 4px;
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    horizontal-stretch: 1;
+                                                    Text { text: n.title; font-size: 15px; font-weight: 500; color: Pal.on-surface; overflow: elide; }
+                                                    Text { text: n.left; font-size: 12px; color: Pal.on-surface-variant; }
+                                                }
+                                                IconBtn { icon: Ic.restore; clicked => { root.restore-note(n.id); } }
+                                                if !n.armed: IconBtn {
+                                                    icon: Ic.delete-forever;
+                                                    tint: Pal.error;
+                                                    hover-tint: Pal.error;
+                                                    clicked => { root.purge-note(n.id); }
+                                                }
+                                                if n.armed: Rectangle {
+                                                    width: 100px;
+                                                    TextBtn {
+                                                        y: (parent.height - self.height) / 2;
+                                                        text: "Confirmar";
+                                                        fg: Pal.error;
+                                                        clicked => { root.purge-note(n.id); }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if root.trash.length == 0: Text {
+                                            text: "La papelera está vacía";
+                                            color: Pal.on-surface-variant;
+                                            font-size: 14px;
+                                            horizontal-alignment: center;
+                                            height: 80px;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+                            // FAB extendido
+                            if root.sidebar-view == 0: Rectangle {
+                                height: 56px;
+                                HorizontalLayout {
+                                    alignment: start;
+                                    Rectangle {
+                                        width: 168px;
+                                        border-radius: fab.pressed ? 14px : (fab.has-hover ? 22px : 18px);
+                                        background: Pal.tertiary-container;
+                                        drop-shadow-blur: 8px;
+                                        drop-shadow-color: #00000033;
+                                        drop-shadow-offset-y: 2px;
+                                        animate border-radius { duration: 350ms; easing: Spring.fast; }
+                                        HorizontalLayout {
+                                            alignment: center;
+                                            spacing: 12px;
+                                            Image { source: Ic.add; colorize: Pal.on-tertiary-container; width: 24px; height: 24px; y: (parent.height - self.height) / 2; }
+                                            Text { text: "Nueva nota"; color: Pal.on-tertiary-container; font-size: 15px; font-weight: 500; vertical-alignment: center; }
+                                        }
+                                        fab := TouchArea { mouse-cursor: pointer; clicked => { root.new-note(); } }
+                                    }
+                                }
+                            }
+                            // ajustes
+                            Rectangle {
+                                height: 1px;
+                                background: Pal.outline-variant;
+                            }
+                            Rectangle {
+                                height: root.settings-open ? 252px : 48px;
+                                clip: true;
+                                animate height { duration: 380ms; easing: Spring.fast; }
+                                VerticalLayout {
+                                    spacing: 8px;
+                                    Rectangle {
+                                        height: 48px;
+                                        border-radius: sh.has-hover ? 16px : 24px;
+                                        background: sh.has-hover ? Pal.on-surface.with-alpha(0.08) : transparent;
+                                        animate border-radius { duration: 300ms; easing: Spring.fast; }
+                                        HorizontalLayout {
+                                            padding-left: 12px;
+                                            spacing: 12px;
+                                            Image { source: Ic.settings; colorize: Pal.on-surface-variant; width: 22px; height: 22px; y: (parent.height - self.height) / 2; }
+                                            Text { text: "Ajustes"; font-size: 14px; font-weight: 500; color: Pal.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                            Image { source: root.settings-open ? Ic.down : Ic.up; colorize: Pal.on-surface-variant; width: 24px; height: 24px; y: (parent.height - self.height) / 2; }
+                                        }
+                                        sh := TouchArea { mouse-cursor: pointer; clicked => { root.settings-open = !root.settings-open; } }
+                                    }
+                                    Segmented {
+                                        items: ["Auto", "Claro", "Oscuro"];
+                                        current: Pal.mode;
+                                        picked(i) => { Pal.mode = i; root.prefs-changed(); }
+                                    }
+                                    HorizontalLayout {
+                                        height: 36px;
+                                        padding-left: 12px;
+                                        Text { text: "Texto angosto"; font-size: 14px; color: Pal.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                        Toggle { on: root.narrow; y: 2px; toggled(v) => { root.narrow = v; root.prefs-changed(); } }
+                                    }
+                                    HorizontalLayout {
+                                        height: 36px;
+                                        padding-left: 12px;
+                                        Text { text: "Fuente de código y colores"; font-size: 14px; color: Pal.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                        Toggle { on: root.code-mode; y: 2px; toggled(v) => { root.code-mode = v; root.prefs-changed(); } }
+                                    }
+                                    HorizontalLayout {
+                                        height: 44px;
+                                        padding-left: 12px;
+                                        spacing: 8px;
+                                        Text { text: "Transparencia"; font-size: 14px; color: Pal.on-surface; vertical-alignment: center; }
+                                        Slide {
+                                            horizontal-stretch: 1;
+                                            minimum: 0.55;
+                                            maximum: 1.0;
+                                            value: Pal.opacity;
+                                            changed(v) => { Pal.opacity = v; root.prefs-changed(); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ───── Zona principal ─────
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    // barra de título
+                    Rectangle {
+                        height: 64px;
+                        WindowMoveArea { }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 0px;
+                            spacing: 4px;
+                            Rectangle {
+                                width: 48px;
+                                IconBtn {
+                                    icon: Ic.panel;
+                                    active: root.sidebar-open;
+                                    clicked => { root.sidebar-open = !root.sidebar-open; }
+                                }
+                            }
+                            Rectangle {
+                                width: 48px;
+                                IconBtn {
+                                    icon: Ic.search;
+                                    active: root.find-open;
+                                    enabled: root.has-doc;
+                                    clicked => { root.find-open = !root.find-open; if (root.find-open) { find-field.focus(); } }
+                                }
+                            }
+                            Rectangle {
+                                width: 48px;
+                                IconBtn {
+                                    icon: Ic.folder-open;
+                                    clicked => { root.open-file(); }
+                                }
+                            }
+                            Rectangle {
+                                width: 48px;
+                                IconBtn {
+                                    icon: Ic.copy;
+                                    enabled: root.has-doc;
+                                    clicked => { editor.copy-all(); }
+                                }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                if root.has-doc: VerticalLayout {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    alignment: center;
+                                    Text {
+                                        text: root.doc-title;
+                                        horizontal-alignment: center;
+                                        font-size: 16px;
+                                        font-weight: 500;
+                                        color: Pal.on-surface;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: root.doc-subtitle;
+                                        horizontal-alignment: center;
+                                        font-size: 12px;
+                                        color: Pal.warn;
+                                        height: root.doc-subtitle == "" ? 0px : 16px;
+                                    }
+                                }
+                            }
+                            // botón guardar dividido
+                            if root.has-doc: Rectangle {
+                                width: 150px + chev.width;
+                                animate width { duration: 300ms; easing: Spring.fast; }
+                                HorizontalLayout {
+                                    y: 12px;
+                                    height: 40px;
+                                    spacing: 2px;
+                                    alignment: end;
+                                    Rectangle {
+                                        width: 116px;
+                                        background: Pal.primary;
+                                        border-top-left-radius: 20px;
+                                        border-bottom-left-radius: 20px;
+                                        border-top-right-radius: chev.width > 4px ? 6px : 20px;
+                                        border-bottom-right-radius: chev.width > 4px ? 6px : 20px;
+                                        animate border-top-right-radius, border-bottom-right-radius { duration: 300ms; easing: Spring.fast; }
+                                        Rectangle {
+                                            background: sv.pressed ? Pal.on-primary.with-alpha(0.14) : (sv.has-hover ? Pal.on-primary.with-alpha(0.08) : transparent);
+                                        }
+                                        HorizontalLayout {
+                                            alignment: center;
+                                            spacing: 8px;
+                                            Image { source: Ic.save; colorize: Pal.on-primary; width: 20px; height: 20px; y: (parent.height - self.height) / 2; }
+                                            Text { text: "Guardar"; color: Pal.on-primary; font-size: 14px; font-weight: 500; vertical-alignment: center; }
+                                        }
+                                        sv := TouchArea { mouse-cursor: pointer; clicked => { root.save(); } }
+                                    }
+                                    chev := Rectangle {
+                                        width: (sv.has-hover || ch.has-hover || menu-open) ? 40px : 0px;
+                                        clip: true;
+                                        property <bool> menu-open: false;
+                                        animate width { duration: 300ms; easing: Spring.fast; }
+                                        background: Pal.primary;
+                                        border-top-right-radius: 20px;
+                                        border-bottom-right-radius: 20px;
+                                        border-top-left-radius: 6px;
+                                        border-bottom-left-radius: 6px;
+                                        Rectangle {
+                                            background: ch.has-hover ? Pal.on-primary.with-alpha(0.12) : transparent;
+                                        }
+                                        Image {
+                                            source: Ic.down;
+                                            colorize: Pal.on-primary;
+                                            width: 24px;
+                                            height: 24px;
+                                        }
+                                        ch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { savepop.show(); }
+                                        }
+                                        savepop := PopupWindow {
+                                            x: parent.width - 190px;
+                                            y: parent.height + 6px;
+                                            width: 190px;
+                                            Rectangle {
+                                                background: Pal.sc-high;
+                                                border-radius: 16px;
+                                                drop-shadow-blur: 14px;
+                                                drop-shadow-color: #00000055;
+                                                drop-shadow-offset-y: 4px;
+                                                VerticalLayout {
+                                                    padding: 8px;
+                                                    Rectangle {
+                                                        height: 44px;
+                                                        border-radius: 10px;
+                                                        background: sa.has-hover ? Pal.on-surface.with-alpha(0.1) : transparent;
+                                                        HorizontalLayout {
+                                                            padding-left: 12px;
+                                                            spacing: 12px;
+                                                            Image { source: Ic.save-as; colorize: Pal.on-surface-variant; width: 22px; height: 22px; y: (parent.height - self.height) / 2; }
+                                                            Text { text: "Guardar como…"; color: Pal.on-surface; font-size: 14px; vertical-alignment: center; }
+                                                        }
+                                                        sa := TouchArea { mouse-cursor: pointer; clicked => { root.save-as(); } }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle { width: 12px; }
+                            // controles de ventana
+                            Rectangle {
+                                width: 46px;
+                                IconBtn { icon: Ic.minimize; size: 36px; clicked => { root.minimized = true; } }
+                            }
+                            Rectangle {
+                                width: 46px;
+                                IconBtn { icon: root.maximized ? Ic.restore-win : Ic.square; size: 36px; clicked => { root.maximized = !root.maximized; } }
+                            }
+                            Rectangle {
+                                width: 46px;
+                                IconBtn {
+                                    icon: Ic.close;
+                                    size: 36px;
+                                    hover-tint: Pal.error;
+                                    clicked => { root.window-close(); }
+                                }
+                            }
+                            Rectangle { width: 6px; }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Pal.outline-variant; }
+
+                    // pestañas
+                    if root.has-doc: Rectangle {
+                        height: 40px;
+                        background: Pal.sc-low;
+                                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 0px;
+                            for t[i] in root.tabs: TabChip {
+                                min-width: 96px;
+                                max-width: 200px;
+                                horizontal-stretch: 1;
+                                title: t.title;
+                                dirty: t.dirty;
+                                active: i == root.active-tab;
+                                select => { root.select-tab(t.id); }
+                                close => { root.close-tab(t.id); }
+                                renamed(n) => { root.rename-tab(t.id, n); }
+                            }
+                            Rectangle {
+                                width: 48px;
+                                IconBtn { size: 32px; icon: Ic.add; clicked => { root.new-note(); } }
+                            }
+                        }
+                        Rectangle { y: parent.height - 1px; height: 1px; background: Pal.outline-variant; }
+                    }
+
+                    // barra de búsqueda
+                    Rectangle {
+                        height: (root.find-open && root.has-doc) ? 52px : 0px;
+                        clip: true;
+                        animate height { duration: 250ms; easing: Spring.fast; }
+                        background: Pal.sc;
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 12px;
+                            spacing: 8px;
+                            Rectangle {
+                                width: 280px;
+                                Rectangle {
+                                    height: 36px;
+                                    border-radius: 18px;
+                                    background: Pal.sc-highest;
+                                    border-width: find-field.has-focus ? 2px : 0px;
+                                    border-color: Pal.primary;
+                                    find-field := TextInput {
+                                        x: 16px;
+                                        width: parent.width - 32px;
+                                        height: parent.height;
+                                        vertical-alignment: center;
+                                        font-size: 14px;
+                                        color: Pal.on-surface;
+                                        selection-background-color: Pal.primary-container;
+                                        selection-foreground-color: Pal.on-primary-container;
+                                        edited => { root.find-changed(self.text); }
+                                        accepted => { root.find-next(true); }
+                                        key-pressed(e) => {
+                                            if (e.text == Key.Return && e.modifiers.shift) { root.find-next(false); return accept; }
+                                            reject
+                                        }
+                                    }
+                                    if find-field.text == "": Text {
+                                        x: 16px;
+                                        text: "Buscar en el texto";
+                                        horizontal-alignment: left;
+                                        font-size: 14px;
+                                        color: Pal.on-surface-variant;
+                                        vertical-alignment: center;
+                                        height: parent.height;
+                                    }
+                                }
+                            }
+                            Text { text: root.find-info; font-size: 13px; color: Pal.on-surface-variant; vertical-alignment: center; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Rectangle { width: 36px; IconBtn { size: 36px; icon: Ic.up; clicked => { root.find-next(false); } } }
+                            Rectangle { width: 36px; IconBtn { size: 36px; icon: Ic.down; clicked => { root.find-next(true); } } }
+                            Rectangle { width: 36px; IconBtn { size: 36px; icon: Ic.close; clicked => { root.find-open = false; editor.focus-editor(); } } }
+                        }
+                    }
+
+                    // contenido
+                    Rectangle {
+                        vertical-stretch: 1;
+                        if !root.has-doc: Rectangle {
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 16px;
+                                Rectangle {
+                                    height: 112px;
+                                    Rectangle {
+                                        width: 112px;
+                                        height: 112px;
+                                        border-radius: 40px;
+                                        background: Pal.primary-container;
+                                        Image { source: Ic.description; colorize: Pal.on-primary-container; width: 56px; height: 56px; }
+                                    }
+                                }
+                                Text { text: "Sin nota abierta"; font-size: 24px; font-weight: 500; color: Pal.on-surface; horizontal-alignment: center; }
+                                Text { text: "Crea una nota nueva o abre un archivo de texto."; font-size: 14px; color: Pal.on-surface-variant; horizontal-alignment: center; }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: 12px;
+                                    FilledBtn { text: "Nueva nota"; icon: Ic.add; clicked => { root.new-note(); } }
+                                    FilledBtn { text: "Abrir archivo"; icon: Ic.folder-open; bg: Pal.secondary-container; fg: Pal.on-secondary-container; clicked => { root.open-file(); } }
+                                }
+                            }
+                        }
+                        editor := EditorView {
+                            visible: root.has-doc;
+                            code: root.code-mode;
+                            narrow: root.narrow;
+                            hl: root.code-mode && root.hl-ready;
+                            lines: root.lines;
+                            text <=> root.editor-text;
+                            edited(t) => { root.edited(t); }
+                            cursor(o) => { root.cursor-moved(o); }
+                        }
+                    }
+
+                    // barra de estado
+                    Rectangle {
+                        height: 30px;
+                        background: Pal.sc-low;
+                        Rectangle { height: 1px; background: Pal.outline-variant; }
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            Text { text: root.status-left; font-size: 12px; color: Pal.on-surface-variant; vertical-alignment: center; horizontal-stretch: 1; }
+                            Text { text: root.status-right; font-size: 12px; color: Pal.on-surface-variant; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ───── Aviso (snackbar) ─────
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: root.toast-open ? parent.height - 30px - 64px : parent.height + 10px;
+        width: min(480px, parent.width - 32px);
+        height: 48px;
+        border-radius: 12px;
+        background: Pal.inverse-surface;
+        opacity: root.toast-open ? 1 : 0;
+        animate y { duration: 420ms; easing: Spring.fast; }
+        animate opacity { duration: 200ms; }
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 8px;
+            Text { text: root.toast-text; color: Pal.inverse-on-surface; font-size: 14px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+            if root.toast-action != "": TextBtn {
+                y: 4px;
+                text: root.toast-action;
+                fg: Pal.inverse-primary;
+                clicked => { root.toast-clicked(); }
+            }
+        }
+    }
+
+    // ───── Diálogo ─────
+    if root.dialog-open: Dialog {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        title: root.dialog-title;
+        body: root.dialog-body;
+        primary: root.dialog-primary;
+        secondary: root.dialog-secondary;
+        action(a) => { root.dialog-action(a); }
+    }
+}
