@@ -33,15 +33,17 @@ struct Trashed {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
 struct Prefs {
     mode: i32,
     opacity: f32,
     narrow: bool,
     code: bool,
+    palette: i32,
 }
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { mode: 0, opacity: 0.96, narrow: false, code: false }
+        Prefs { mode: 0, opacity: 0.96, narrow: false, code: false, palette: 0 }
     }
 }
 
@@ -87,6 +89,46 @@ struct App {
     t_persist: Timer,
     t_toast: Timer,
     t_arm: Timer,
+    tabs_m: Rc<VecModel<TabItem>>,
+    notes_m: Rc<VecModel<NoteRow>>,
+    trash_m: Rc<VecModel<TrashRow>>,
+}
+
+/// Actualiza un modelo en su sitio (por id) para que los elementos conserven su estado y animaciones.
+fn sync_model<T: Clone + PartialEq + 'static>(m: &VecModel<T>, new: Vec<T>, id: impl Fn(&T) -> i32) {
+    use slint::Model;
+    let ids: Vec<i32> = new.iter().map(&id).collect();
+    let mut i = m.row_count();
+    while i > 0 {
+        i -= 1;
+        if let Some(r) = m.row_data(i) {
+            if !ids.contains(&id(&r)) {
+                m.remove(i);
+            }
+        }
+    }
+    for (i, row) in new.into_iter().enumerate() {
+        let same_id = m.row_data(i).map(|r| id(&r) == id(&row)).unwrap_or(false);
+        if same_id {
+            if m.row_data(i).as_ref() != Some(&row) {
+                m.set_row_data(i, row);
+            }
+        } else if i < m.row_count() {
+            // el orden cambió: se inserta; las filas sobrantes se recortan al final
+            m.insert(i, row);
+        } else {
+            m.push(row);
+        }
+    }
+    // limpieza de posibles duplicados por reordenamientos
+    let mut j = 0;
+    while j < m.row_count() {
+        if j >= ids.len() {
+            m.remove(j);
+            continue;
+        }
+        j += 1;
+    }
 }
 
 // ───────────────────────── Utilidades ─────────────────────────
@@ -129,7 +171,7 @@ fn title_of(n: &Note) -> String {
             return t.chars().take(40).collect();
         }
     }
-    "Nota vacía".into()
+    "Nueva nota".into()
 }
 
 fn preview_of(n: &Note) -> String {
@@ -219,7 +261,7 @@ impl App {
             .filter_map(|id| st.data.notes.iter().find(|n| n.id == *id))
             .map(|n| TabItem { id: n.id, title: sh(title_of(n)), dirty: is_dirty(n) && !n.text.is_empty() })
             .collect();
-        ui.set_tabs(ModelRc::new(VecModel::from(tabs)));
+        sync_model(&self.tabs_m, tabs, |t| t.id);
         let ai = st.active.and_then(|a| st.tabs.iter().position(|t| *t == a)).map(|p| p as i32).unwrap_or(-1);
         ui.set_active_tab(ai);
 
@@ -242,7 +284,7 @@ impl App {
                 active: st.active == Some(n.id),
             })
             .collect();
-        ui.set_notes(ModelRc::new(VecModel::from(rows)));
+        sync_model(&self.notes_m, rows, |t| t.id);
 
         let t = now();
         let mut tr: Vec<&Trashed> = st
@@ -264,7 +306,7 @@ impl App {
                 }
             })
             .collect();
-        ui.set_trash(ModelRc::new(VecModel::from(rows)));
+        sync_model(&self.trash_m, rows, |t| t.id);
         ui.set_trash_armed_all(st.armed_all);
     }
 
@@ -779,6 +821,7 @@ impl App {
         let pal = ui.global::<Pal>();
         pal.set_mode(p.mode);
         pal.set_opacity(p.opacity);
+        pal.set_palette(p.palette);
         ui.set_narrow(p.narrow);
         ui.set_code_mode(p.code);
     }
@@ -788,7 +831,7 @@ impl App {
         let pal = ui.global::<Pal>();
         {
             let mut st = self.st.borrow_mut();
-            st.data.prefs = Prefs { mode: pal.get_mode(), opacity: pal.get_opacity(), narrow: ui.get_narrow(), code: ui.get_code_mode() };
+            st.data.prefs = Prefs { mode: pal.get_mode(), opacity: pal.get_opacity(), narrow: ui.get_narrow(), code: ui.get_code_mode(), palette: pal.get_palette() };
         }
         self.retokenize();
         self.schedule_persist();
@@ -815,7 +858,13 @@ fn main() {
         t_persist: Timer::default(),
         t_toast: Timer::default(),
         t_arm: Timer::default(),
+        tabs_m: Rc::new(VecModel::default()),
+        notes_m: Rc::new(VecModel::default()),
+        trash_m: Rc::new(VecModel::default()),
     });
+    ui.set_tabs(ModelRc::from(app.tabs_m.clone()));
+    ui.set_notes(ModelRc::from(app.notes_m.clone()));
+    ui.set_trash(ModelRc::from(app.trash_m.clone()));
 
     macro_rules! bind {
         ($on:ident, |$a:ident $(, $p:ident)*| $body:expr) => {{
