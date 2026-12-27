@@ -41,10 +41,13 @@ struct Prefs {
     code: bool,
     palette: i32,
     github_token: Option<String>,
+    win_w: f32,
+    win_h: f32,
+    maximized: bool,
 }
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { mode: 0, opacity: 0.96, narrow: false, code: false, palette: 0, github_token: None }
+        Prefs { mode: 0, opacity: 0.96, narrow: false, code: false, palette: 0, github_token: None, win_w: 0.0, win_h: 0.0, maximized: false }
     }
 }
 
@@ -502,7 +505,22 @@ impl App {
             .collect()
     }
 
+    fn save_window_state(&self) {
+        let w = self.ui();
+        let win = w.window();
+        let mut st = self.st.borrow_mut();
+        st.data.prefs.maximized = win.is_maximized();
+        if !win.is_maximized() && !win.is_minimized() {
+            let sz = win.size().to_logical(win.scale_factor());
+            if sz.width >= 300.0 && sz.height >= 300.0 {
+                st.data.prefs.win_w = sz.width;
+                st.data.prefs.win_h = sz.height;
+            }
+        }
+    }
+
     fn quit(&self) {
+        self.save_window_state();
         self.persist();
         if let Some(p) = self.st.borrow_mut().installer.take() {
             let _ = std::process::Command::new(p).args(["/SILENT", "/CLOSEAPPLICATIONS", "/NORESTART"]).spawn();
@@ -971,7 +989,7 @@ impl App {
         let pal = ui.global::<Pal>();
         {
             let mut st = self.st.borrow_mut();
-            st.data.prefs = Prefs { mode: pal.get_mode(), opacity: pal.get_opacity(), narrow: ui.get_narrow(), code: ui.get_code_mode(), palette: pal.get_palette(), github_token: st.data.prefs.github_token.clone() };
+            st.data.prefs = Prefs { mode: pal.get_mode(), opacity: pal.get_opacity(), narrow: ui.get_narrow(), code: ui.get_code_mode(), palette: pal.get_palette(), github_token: st.data.prefs.github_token.clone(), win_w: st.data.prefs.win_w, win_h: st.data.prefs.win_h, maximized: st.data.prefs.maximized };
         }
         self.retokenize();
         self.schedule_persist();
@@ -1116,6 +1134,15 @@ fn main() {
     }
 
     app.apply_prefs_to_ui();
+    {
+        let p = app.st.borrow().data.prefs.clone();
+        if p.win_w >= 300.0 && p.win_h >= 300.0 {
+            ui.window().set_size(slint::LogicalSize::new(p.win_w, p.win_h));
+        }
+        if p.maximized {
+            ui.window().set_maximized(true);
+        }
+    }
     app.set_update(0, &format!("Versión 1.0 · {}", short(BUILD_SHA)));
     #[cfg(debug_assertions)]
     if let Ok(d) = std::env::var("BLOC_DEMO") {
