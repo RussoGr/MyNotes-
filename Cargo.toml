@@ -9,8 +9,9 @@ name = "bloc-de-notas"
 path = "src/main.rs"
 
 [dependencies]
-slint = "1.19.1"
+slint = { version = "1.19.1", features = ["raw-window-handle-06"] }
 serde = { version = "1", features = ["derive"] }
+ureq = "2"
 serde_json = "1"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
 

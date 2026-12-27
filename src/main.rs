@@ -40,10 +40,11 @@ struct Prefs {
     narrow: bool,
     code: bool,
     palette: i32,
+    github_token: Option<String>,
 }
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { mode: 0, opacity: 0.96, narrow: false, code: false, palette: 0 }
+        Prefs { mode: 0, opacity: 0.96, narrow: false, code: false, palette: 0, github_token: None }
     }
 }
 
@@ -81,6 +82,7 @@ struct State {
     armed_all: bool,
     find: String,
     cursor: usize,
+    installer: Option<PathBuf>,
 }
 
 struct App {
@@ -215,6 +217,52 @@ fn load_data() -> Data {
 
 fn sh(s: impl Into<String>) -> SharedString {
     SharedString::from(s.into())
+}
+
+// ───────────────────────── Actualizaciones ─────────────────────────
+const REPO: &str = "RussoGr/Gnotepad";
+const BUILD_SHA: &str = match option_env!("GITHUB_SHA") {
+    Some(s) => s,
+    None => "dev",
+};
+static LATEST: std::sync::Mutex<Option<(String, u64)>> = std::sync::Mutex::new(None);
+
+fn http_get(url: &str, token: &Option<String>, accept: &str) -> Result<ureq::Response, String> {
+    let mut r = ureq::get(url).set("User-Agent", "bloc-de-notas").set("Accept", accept);
+    if let Some(t) = token {
+        r = r.set("Authorization", &format!("Bearer {t}"));
+    }
+    r.call().map_err(|e| match e {
+        ureq::Error::Status(404, _) => "No se encontró la versión publicada. Si el repositorio es privado, hazlo público o agrega un token.".to_string(),
+        ureq::Error::Status(c, _) => format!("GitHub respondió con el código {c}."),
+        e => format!("Sin conexión: {e}"),
+    })
+}
+
+fn fetch_latest(token: &Option<String>) -> Result<(String, u64), String> {
+    let url = format!("https://api.github.com/repos/{REPO}/releases/tags/latest");
+    let body = http_get(&url, token, "application/vnd.github+json")?.into_string().map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
+    let sha = v["body"].as_str().unwrap_or("").trim().to_string();
+    let id = v["assets"]
+        .as_array()
+        .and_then(|a| a.iter().find(|x| x["name"].as_str().map_or(false, |n| n.starts_with("Instalar"))))
+        .and_then(|x| x["id"].as_u64())
+        .ok_or("La versión publicada no tiene instalador.")?;
+    Ok((sha, id))
+}
+
+fn download_installer(id: u64, token: &Option<String>) -> Result<PathBuf, String> {
+    let url = format!("https://api.github.com/repos/{REPO}/releases/assets/{id}");
+    let resp = http_get(&url, token, "application/octet-stream")?;
+    let path = std::env::temp_dir().join("Instalar-Bloc-de-notas.exe");
+    let mut f = std::fs::File::create(&path).map_err(|e| e.to_string())?;
+    std::io::copy(&mut resp.into_reader(), &mut f).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+fn short(s: &str) -> &str {
+    &s[..s.len().min(7)]
 }
 
 // ───────────────────────── Lógica ─────────────────────────
@@ -421,9 +469,11 @@ impl App {
         self.ui().set_dialog_open(false);
         match (p, a) {
             (Pending::Close(id), 1) => {
-                if self.save_note(id) {
-                    self.force_close(id);
-                }
+                self.save_with(id, false, Box::new(move |a, ok| {
+                    if ok {
+                        a.force_close(id);
+                    }
+                }));
             }
             (Pending::Close(id), 2) => {
                 self.discard(id);
@@ -431,12 +481,7 @@ impl App {
             }
             (Pending::Quit, 1) => {
                 let ids = self.dirty_open();
-                for id in ids {
-                    if !self.save_note(id) {
-                        return;
-                    }
-                }
-                self.quit();
+                self.save_all_then_quit(ids);
             }
             (Pending::Quit, 2) => {
                 for id in self.dirty_open() {
@@ -459,6 +504,9 @@ impl App {
 
     fn quit(&self) {
         self.persist();
+        if let Some(p) = self.st.borrow_mut().installer.take() {
+            let _ = std::process::Command::new(p).args(["/SILENT", "/CLOSEAPPLICATIONS", "/NORESTART"]).spawn();
+        }
         let _ = self.ui().hide();
     }
 
@@ -582,32 +630,8 @@ impl App {
         self.schedule_persist();
     }
 
-    fn save_note(self: &Rc<Self>, id: i32) -> bool {
-        self.save_impl(id, false)
-    }
-
-    fn save_impl(self: &Rc<Self>, id: i32, force_dialog: bool) -> bool {
+    fn write_note(self: &Rc<Self>, id: i32, path: PathBuf) -> bool {
         let Some(n) = self.note(id) else { return false };
-        let path = match (&n.path, force_dialog) {
-            (Some(p), false) => PathBuf::from(p),
-            _ => {
-                let suggested = if !n.name.is_empty() {
-                    if n.name.contains('.') { n.name.clone() } else { format!("{}.txt", n.name) }
-                } else {
-                    format!("{}.txt", title_of(&n).replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " ").trim())
-                };
-                let mut dlg = rfd::FileDialog::new().set_file_name(suggested).add_filter("Texto", &["txt", "md", "log", "json", "js", "py", "sh", "html", "css"]);
-                if let Some(p) = &n.path {
-                    if let Some(parent) = PathBuf::from(p).parent() {
-                        dlg = dlg.set_directory(parent);
-                    }
-                }
-                match dlg.save_file() {
-                    Some(p) => p,
-                    None => return false,
-                }
-            }
-        };
         match std::fs::write(&path, n.text.as_bytes()) {
             Ok(_) => {
                 {
@@ -631,21 +655,79 @@ impl App {
         }
     }
 
+    /// Guarda una nota. Si hace falta elegir archivo, el diálogo es asíncrono (no congela la ventana).
+    fn save_with(self: &Rc<Self>, id: i32, force_dialog: bool, done: Box<dyn FnOnce(&Rc<App>, bool)>) {
+        let Some(n) = self.note(id) else {
+            done(self, false);
+            return;
+        };
+        if let (Some(p), false) = (&n.path, force_dialog) {
+            let ok = self.write_note(id, PathBuf::from(p));
+            done(self, ok);
+            return;
+        }
+        let suggested = if !n.name.is_empty() {
+            if n.name.contains('.') { n.name.clone() } else { format!("{}.txt", n.name) }
+        } else {
+            format!("{}.txt", title_of(&n).replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], " ").trim())
+        };
+        let ui = self.ui();
+        let mut dlg = rfd::AsyncFileDialog::new()
+            .set_file_name(suggested)
+            .add_filter("Texto", &["txt", "md", "log", "json", "js", "py", "sh", "html", "css"])
+            .set_parent(&ui.window().window_handle());
+        if let Some(p) = &n.path {
+            if let Some(parent) = PathBuf::from(p).parent() {
+                dlg = dlg.set_directory(parent);
+            }
+        }
+        let me = self.clone();
+        let _ = slint::spawn_local(async move {
+            let ok = match dlg.save_file().await {
+                Some(h) => me.write_note(id, h.path().to_path_buf()),
+                None => false,
+            };
+            done(&me, ok);
+        });
+    }
+
+    fn save_all_then_quit(self: &Rc<Self>, mut ids: Vec<i32>) {
+        match ids.pop() {
+            None => self.quit(),
+            Some(id) => self.save_with(id, false, Box::new(move |a, ok| {
+                if ok {
+                    a.save_all_then_quit(ids);
+                }
+            })),
+        }
+    }
+
     fn save(self: &Rc<Self>) {
-        if let Some(id) = self.st.borrow().active {
-            self.save_note(id);
+        let a = self.st.borrow().active;
+        if let Some(id) = a {
+            self.save_with(id, false, Box::new(|_, _| {}));
         }
     }
 
     fn save_as(self: &Rc<Self>) {
         let a = self.st.borrow().active;
         if let Some(id) = a {
-            self.save_impl(id, true);
+            self.save_with(id, true, Box::new(|_, _| {}));
         }
     }
 
     fn open_file(self: &Rc<Self>) {
-        let Some(path) = rfd::FileDialog::new().pick_file() else { return };
+        let ui = self.ui();
+        let dlg = rfd::AsyncFileDialog::new().set_parent(&ui.window().window_handle());
+        let me = self.clone();
+        let _ = slint::spawn_local(async move {
+            if let Some(h) = dlg.pick_file().await {
+                me.open_path(h.path().to_path_buf());
+            }
+        });
+    }
+
+    fn open_path(self: &Rc<Self>, path: PathBuf) {
         let ps = path.to_string_lossy().to_string();
         let existing = self.st.borrow().data.notes.iter().find(|n| n.path.as_deref() == Some(ps.as_str())).map(|n| n.id);
         if let Some(id) = existing {
@@ -814,6 +896,64 @@ impl App {
         }
     }
 
+    // ---- actualizaciones ----
+    fn set_update(&self, state: i32, text: &str) {
+        let ui = self.ui();
+        ui.set_update_state(state);
+        ui.set_update_text(sh(text));
+    }
+
+    fn check_update(self: &Rc<Self>) {
+        self.set_update(1, "Buscando una versión nueva…");
+        let token = self.st.borrow().data.prefs.github_token.clone();
+        let ui = self.ui.clone();
+        std::thread::spawn(move || {
+            let res = fetch_latest(&token);
+            let _ = ui.upgrade_in_event_loop(move |ui| match res {
+                Err(e) => {
+                    ui.set_update_state(5);
+                    ui.set_update_text(sh(e));
+                }
+                Ok((sha, id)) => {
+                    if BUILD_SHA == "dev" {
+                        ui.set_update_state(4);
+                        ui.set_update_text(sh(format!("Versión de desarrollo. Última publicada: {}.", short(&sha))));
+                    } else if sha == BUILD_SHA || sha.is_empty() {
+                        ui.set_update_state(4);
+                        ui.set_update_text(sh(format!("Estás al día (versión {}).", short(BUILD_SHA))));
+                    } else {
+                        *LATEST.lock().unwrap() = Some((sha.clone(), id));
+                        ui.set_update_state(2);
+                        ui.set_update_text(sh(format!("Hay una versión nueva ({}). Tu versión: {}.", short(&sha), short(BUILD_SHA))));
+                    }
+                }
+            });
+        });
+    }
+
+    fn install_update(self: &Rc<Self>) {
+        let Some((_, id)) = LATEST.lock().unwrap().clone() else { return };
+        self.set_update(3, "Descargando el instalador…");
+        let token = self.st.borrow().data.prefs.github_token.clone();
+        let ui = self.ui.clone();
+        std::thread::spawn(move || {
+            let res = download_installer(id, &token);
+            let _ = ui.upgrade_in_event_loop(move |ui| match res {
+                Err(e) => {
+                    ui.set_update_state(5);
+                    ui.set_update_text(sh(e));
+                }
+                Ok(path) => ui.invoke_update_downloaded(sh(path.to_string_lossy().to_string())),
+            });
+        });
+    }
+
+    fn update_downloaded(self: &Rc<Self>, path: String) {
+        self.set_update(3, "Instalando… la aplicación se cerrará y volverá a abrirse.");
+        self.st.borrow_mut().installer = Some(PathBuf::from(path));
+        self.request_quit();
+    }
+
     // ---- preferencias ----
     fn apply_prefs_to_ui(&self) {
         let ui = self.ui();
@@ -831,7 +971,7 @@ impl App {
         let pal = ui.global::<Pal>();
         {
             let mut st = self.st.borrow_mut();
-            st.data.prefs = Prefs { mode: pal.get_mode(), opacity: pal.get_opacity(), narrow: ui.get_narrow(), code: ui.get_code_mode(), palette: pal.get_palette() };
+            st.data.prefs = Prefs { mode: pal.get_mode(), opacity: pal.get_opacity(), narrow: ui.get_narrow(), code: ui.get_code_mode(), palette: pal.get_palette(), github_token: st.data.prefs.github_token.clone() };
         }
         self.retokenize();
         self.schedule_persist();
@@ -854,6 +994,7 @@ fn main() {
             armed_all: false,
             find: String::new(),
             cursor: 0,
+            installer: None,
         }),
         t_persist: Timer::default(),
         t_toast: Timer::default(),
@@ -909,6 +1050,9 @@ fn main() {
     bind!(on_toast_clicked, |a| a.toast_clicked());
     bind!(on_prefs_changed, |a| a.prefs_changed());
     bind!(on_window_close, |a| a.request_quit());
+    bind!(on_check_update, |a| a.check_update());
+    bind!(on_install_update, |a| a.install_update());
+    bind!(on_update_downloaded, |a, p| a.update_downloaded(p.to_string()));
 
     {
         let a = app.clone();
@@ -919,6 +1063,7 @@ fn main() {
     }
 
     app.apply_prefs_to_ui();
+    app.set_update(0, &format!("Versión 1.0 · {}", short(BUILD_SHA)));
     #[cfg(debug_assertions)]
     if let Ok(d) = std::env::var("BLOC_DEMO") {
         app.open_tab(1);
