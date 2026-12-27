@@ -228,7 +228,7 @@ const BUILD_SHA: &str = match option_env!("GITHUB_SHA") {
 static LATEST: std::sync::Mutex<Option<(String, u64)>> = std::sync::Mutex::new(None);
 
 fn http_get(url: &str, token: &Option<String>, accept: &str) -> Result<ureq::Response, String> {
-    let mut r = ureq::get(url).set("User-Agent", "bloc-de-notas").set("Accept", accept);
+    let mut r = ureq::get(url).set("User-Agent", "my-notepad").set("Accept", accept);
     if let Some(t) = token {
         r = r.set("Authorization", &format!("Bearer {t}"));
     }
@@ -255,7 +255,7 @@ fn fetch_latest(token: &Option<String>) -> Result<(String, u64), String> {
 fn download_installer(id: u64, token: &Option<String>) -> Result<PathBuf, String> {
     let url = format!("https://api.github.com/repos/{REPO}/releases/assets/{id}");
     let resp = http_get(&url, token, "application/octet-stream")?;
-    let path = std::env::temp_dir().join("Instalar-Bloc-de-notas.exe");
+    let path = std::env::temp_dir().join("Instalar-My-Notepad.exe");
     let mut f = std::fs::File::create(&path).map_err(|e| e.to_string())?;
     std::io::copy(&mut resp.into_reader(), &mut f).map_err(|e| e.to_string())?;
     Ok(path)

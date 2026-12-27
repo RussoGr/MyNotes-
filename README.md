@@ -1,4 +1,4 @@
-# Bloc de notas (Rust + Slint, Material 3 Expressive)
+# My Notepad (Rust + Slint, Material 3 Expressive)
 
 Versión nativa del bloc de notas, sin navegador ni WebView. Un solo `.exe`.
 
@@ -6,7 +6,7 @@ Versión nativa del bloc de notas, sin navegador ni WebView. Un solo `.exe`.
 1. Sube TODO el contenido de esta carpeta a tu repositorio (incluida la carpeta `.github`; si no se sube
    arrastrando, usa *Add file → Create new file* y crea `.github/workflows/build.yml` pegando su contenido).
 2. Ve a la pestaña **Actions** → «Compilar para Windows» → espera el check verde (la primera vez tarda ~8 min).
-3. Entra a la ejecución y baja el artefacto **bloc-de-notas-windows** (un .zip con `bloc-de-notas.exe`).
+3. Entra a la ejecución y baja el artefacto **instalador-windows** (un .zip con `Instalar-My-Notepad.exe`).
 
 ## Compilar en tu PC (opcional)
 Instala Rust desde https://rustup.rs y ejecuta `cargo run --release`.

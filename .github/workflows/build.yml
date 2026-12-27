@@ -27,12 +27,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: instalador-windows
-          path: salida/Instalar-Bloc-de-notas.exe
+          path: salida/Instalar-My-Notepad.exe
       - name: Subir el .exe portátil
         uses: actions/upload-artifact@v4
         with:
-          name: bloc-de-notas-portatil
-          path: target/release/bloc-de-notas.exe
+          name: my-notepad-portatil
+          path: target/release/my-notepad.exe
       - name: Publicar como última versión
         if: github.ref == 'refs/heads/main'
         shell: pwsh
@@ -40,4 +40,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --cleanup-tag -y 2>$null
-          gh release create latest salida/Instalar-Bloc-de-notas.exe target/release/bloc-de-notas.exe --title "Última versión" --notes "$env:GITHUB_SHA" --target "$env:GITHUB_SHA"
+          gh release create latest salida/Instalar-My-Notepad.exe target/release/my-notepad.exe --title "Última versión" --notes "$env:GITHUB_SHA" --target "$env:GITHUB_SHA"
