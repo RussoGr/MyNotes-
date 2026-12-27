@@ -1132,7 +1132,11 @@ export component AppWindow inherits Window {
                     // barra de título
                     Rectangle {
                         height: 64px;
-                        WindowMoveArea { }
+                        WindowMoveArea {
+                            TouchArea {
+                                double-clicked => { root.maximized = !root.maximized; }
+                            }
+                        }
                         HorizontalLayout {
                             padding-left: 8px;
                             padding-right: 0px;
@@ -1425,7 +1429,7 @@ export component AppWindow inherits Window {
                     Rectangle {
                         height: 30px;
                         background: Pal.sc-low;
-                        Rectangle { height: 1px; background: Pal.outline-variant; }
+                        Rectangle { y: 0px; height: 1px; background: Pal.outline-variant; }
                         HorizontalLayout {
                             padding-left: 16px;
                             padding-right: 16px;
