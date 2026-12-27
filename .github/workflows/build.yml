@@ -13,8 +13,20 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compilar (release)
         run: cargo build --release
-      - name: Subir el .exe
+      - name: Instalar Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Crear el instalador
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc installer\instalador.iss
+      - name: Subir el instalador
         uses: actions/upload-artifact@v4
         with:
-          name: bloc-de-notas-windows
+          name: instalador-windows
+          path: salida/Instalar-Bloc-de-notas.exe
+      - name: Subir el .exe portátil
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloc-de-notas-portatil
           path: target/release/bloc-de-notas.exe
