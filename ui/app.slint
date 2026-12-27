@@ -803,6 +803,7 @@ export component AppWindow inherits Window {
     callback check-update();
     callback install-update();
     callback update-downloaded(string);
+    callback external-open(string);
 
     public function select-range(a: int, b: int) { editor.select(a, b); }
     public function focus-editor() { editor.focus-editor(); }

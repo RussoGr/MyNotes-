@@ -1050,6 +1050,14 @@ fn main() {
     bind!(on_toast_clicked, |a| a.toast_clicked());
     bind!(on_prefs_changed, |a| a.prefs_changed());
     bind!(on_window_close, |a| a.request_quit());
+    bind!(on_external_open, |a, p| {
+        let path = PathBuf::from(p.to_string());
+        if path.is_file() {
+            a.open_path(path);
+            let w = a.ui();
+            w.window().set_minimized(false);
+        }
+    });
     bind!(on_check_update, |a| a.check_update());
     bind!(on_install_update, |a| a.install_update());
     bind!(on_update_downloaded, |a, p| a.update_downloaded(p.to_string()));
@@ -1060,6 +1068,51 @@ fn main() {
             a.request_quit();
             slint::CloseRequestResponse::KeepWindowShown
         });
+    }
+
+    // Arrastrar y soltar archivos sobre la ventana
+    {
+        use slint::winit_030::{winit, EventResult, WinitWindowAccessor};
+        let weak = ui.as_weak();
+        ui.window().on_winit_window_event(move |_, ev| {
+            if let winit::event::WindowEvent::DroppedFile(path) = ev {
+                if let Some(ui) = weak.upgrade() {
+                    ui.invoke_external_open(sh(path.to_string_lossy().to_string()));
+                }
+            }
+            EventResult::Propagate
+        });
+    }
+
+    // Instancia única: si ya hay una ventana abierta, se le envían los archivos y esta se cierra
+    let args: Vec<String> = std::env::args().skip(1).filter(|a| std::path::Path::new(a).is_file()).collect();
+    const PORT: u16 = 47653;
+    match std::net::TcpListener::bind(("127.0.0.1", PORT)) {
+        Ok(listener) => {
+            let weak = ui.as_weak();
+            std::thread::spawn(move || {
+                use std::io::Read;
+                for conn in listener.incoming().flatten() {
+                    let mut buf = String::new();
+                    let _ = conn.take(65536).read_to_string(&mut buf);
+                    let _ = weak.upgrade_in_event_loop(|ui| ui.window().set_minimized(false));
+                    for line in buf.lines().filter(|l| !l.is_empty()) {
+                        let line = line.to_string();
+                        let _ = weak.upgrade_in_event_loop(move |ui| ui.invoke_external_open(sh(line)));
+                    }
+                }
+            });
+        }
+        Err(_) => {
+            if let Ok(mut c) = std::net::TcpStream::connect(("127.0.0.1", PORT)) {
+                use std::io::Write;
+                let _ = c.write_all(args.join("\n").as_bytes());
+                return;
+            }
+        }
+    }
+    for a in &args {
+        ui.invoke_external_open(sh(a.clone()));
     }
 
     app.apply_prefs_to_ui();
