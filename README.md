@@ -3,7 +3,7 @@
 Versión nativa del bloc de notas, sin navegador ni WebView. Un solo `.exe`.
 
 ## Compilar el .exe en Windows con GitHub
-1. Sube TODO el contenido de esta carpeta a tu repositorio (incluida la carpeta `.github`; si no se sube
+1. Sube TODO el contenido de esta carpeta a tu repositorio (incluida `.github`).
    arrastrando, usa *Add file → Create new file* y crea `.github/workflows/build.yml` pegando su contenido).
 2. Ve a la pestaña **Actions** → «Compilar para Windows» → espera el check verde (la primera vez tarda ~8 min).
 3. Entra a la ejecución y baja el artefacto **instalador-windows** (un .zip con `Instalar-My-Notepad.exe`).

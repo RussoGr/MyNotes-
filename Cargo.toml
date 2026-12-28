@@ -8,6 +8,10 @@ description = "Bloc de notas con Material Design 3 Expressive, escrito en Rust c
 name = "my-notepad"
 path = "src/main.rs"
 
+[[bin]]
+name = "my-notepad-setup"
+path = "src/setup.rs"
+
 [dependencies]
 slint = { version = "1.19.1", features = ["raw-window-handle-06", "unstable-winit-030"] }
 serde = { version = "1", features = ["derive"] }

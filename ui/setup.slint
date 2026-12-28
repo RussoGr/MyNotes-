@@ -1,0 +1,245 @@
+import { Pal, Ic, Spring, IconBtn, FilledBtn, TextBtn, Toggle } from "common.slint";
+export { Pal }
+
+component Row inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in-out property <bool> on;
+    height: 56px;
+    HorizontalLayout {
+        padding-left: 4px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.label; font-size: 15px; color: Pal.on-surface; }
+            if root.hint != "": Text { text: root.hint; font-size: 12px; color: Pal.on-surface-variant; overflow: elide; }
+        }
+        Toggle { on <=> root.on; y: 12px; }
+    }
+}
+
+export component SetupWindow inherits Window {
+    // 0 bienvenida · 1 progreso · 2 listo · 3 error
+    in property <int> page: 0;
+    in property <bool> uninstall: false;
+    in property <bool> update: false;
+    in property <float> progress: 0;
+    in property <string> status: "";
+    in property <string> message: "";
+    in property <string> dir: "";
+    in-out property <bool> desktop: true;
+    in-out property <bool> launch: true;
+    callback start();
+    callback finish();
+    callback close();
+
+    no-frame: true;
+    background: transparent;
+    default-font-family: "Roboto";
+    title: "My Notepad";
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 520px;
+    preferred-height: 470px;
+    min-width: 520px;
+    max-width: 520px;
+    min-height: 470px;
+    max-height: 470px;
+
+    Rectangle {
+        clip: true;
+        border-radius: 28px;
+        background: Pal.surface-solid;
+        border-width: 1px;
+        border-color: Pal.outline-variant;
+        WindowMoveArea { }
+
+        // fondo decorativo (forma tonal)
+        Rectangle {
+            x: parent.width - 200px;
+            y: -120px;
+            width: 320px;
+            height: 320px;
+            border-radius: 160px;
+            background: Pal.primary-container.with-alpha(0.3);
+        }
+        Rectangle {
+            x: -90px;
+            y: parent.height - 120px;
+            width: 220px;
+            height: 220px;
+            border-radius: 90px;
+            background: Pal.tertiary-container.with-alpha(0.35);
+        }
+
+        // cerrar
+        Rectangle {
+            x: parent.width - 52px;
+            y: 12px;
+            width: 40px;
+            height: 40px;
+            IconBtn {
+                icon: Ic.close;
+                danger: true;
+                hover-tint: Pal.error;
+                enabled: root.page != 1;
+                clicked => { root.close(); }
+            }
+        }
+
+        VerticalLayout {
+            padding: 36px;
+            padding-top: 40px;
+            spacing: 14px;
+
+            // icono + título
+            HorizontalLayout {
+                spacing: 18px;
+                height: 84px;
+                Rectangle {
+                    width: 84px;
+                    border-radius: 28px;
+                    background: Pal.primary-container;
+                    Image { source: @image-url("../assets/icon.png"); width: 60px; height: 60px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: "My Notepad"; font-size: 32px; font-weight: 700; color: Pal.on-surface; }
+                    Text {
+                        text: root.uninstall ? "Desinstalador" : (root.update ? "Actualización" : "Instalador");
+                        font-size: 14px;
+                        color: Pal.on-surface-variant;
+                    }
+                }
+            }
+
+            // ── página 0: bienvenida ──
+            if root.page == 0 && !root.uninstall: VerticalLayout {
+                spacing: 8px;
+                vertical-stretch: 1;
+                Text {
+                    text: "Un bloc de notas rápido y bonito, hecho con Material Design 3. Se instalará solo para tu usuario, sin pedir permisos de administrador.";
+                    font-size: 14px;
+                    color: Pal.on-surface-variant;
+                    wrap: word-wrap;
+                }
+                Rectangle { height: 6px; }
+                Rectangle {
+                    height: 52px;
+                    border-radius: 16px;
+                    background: Pal.sc-high;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        spacing: 12px;
+                        Image { source: Ic.folder-open; colorize: Pal.on-surface-variant; width: 22px; height: 22px; y: (parent.height - self.height) / 2; }
+                        Text { text: root.dir; font-size: 13px; color: Pal.on-surface; vertical-alignment: center; overflow: elide; }
+                    }
+                }
+                Row { label: "Acceso directo en el escritorio"; on <=> root.desktop; }
+                Row { label: "Abrir My Notepad al terminar"; on <=> root.launch; }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    TextBtn { text: "Cancelar"; fg: Pal.on-surface-variant; clicked => { root.close(); } }
+                    FilledBtn { text: "Instalar"; icon: Ic.save; clicked => { root.start(); } }
+                }
+            }
+
+            // ── página 0: desinstalar ──
+            if root.page == 0 && root.uninstall: VerticalLayout {
+                spacing: 8px;
+                vertical-stretch: 1;
+                Text {
+                    text: "Se quitará My Notepad, sus accesos directos y los tipos de archivo asociados. Tus notas y ajustes se conservan por si lo vuelves a instalar.";
+                    font-size: 14px;
+                    color: Pal.on-surface-variant;
+                    wrap: word-wrap;
+                }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    alignment: end;
+                    spacing: 8px;
+                    TextBtn { text: "Cancelar"; fg: Pal.on-surface-variant; clicked => { root.close(); } }
+                    FilledBtn { text: "Desinstalar"; icon: Ic.delete; bg: Pal.error; fg: #ffffff; clicked => { root.start(); } }
+                }
+            }
+
+            // ── página 1: progreso ──
+            if root.page == 1: VerticalLayout {
+                spacing: 14px;
+                vertical-stretch: 1;
+                alignment: center;
+                Text {
+                    text: root.uninstall ? "Desinstalando…" : (root.update ? "Actualizando…" : "Instalando…");
+                    font-size: 22px;
+                    font-weight: 500;
+                    color: Pal.on-surface;
+                }
+                Rectangle {
+                    height: 12px;
+                    border-radius: 6px;
+                    background: Pal.secondary-container;
+                    clip: true;
+                    Rectangle {
+                        x: 0px;
+                        width: max(12px, parent.width * root.progress);
+                        height: parent.height;
+                        border-radius: 6px;
+                        background: Pal.primary;
+                        animate width { duration: 300ms; easing: ease-out; }
+                    }
+                }
+                HorizontalLayout {
+                    Text { text: root.status; font-size: 13px; color: Pal.on-surface-variant; horizontal-stretch: 1; overflow: elide; }
+                    Text { text: Math.round(root.progress * 100) + "%"; font-size: 13px; color: Pal.on-surface-variant; }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+
+            // ── página 2: listo ──
+            if root.page == 2: VerticalLayout {
+                spacing: 12px;
+                vertical-stretch: 1;
+                Rectangle {
+                    height: 72px;
+                    Rectangle {
+                        x: 0px;
+                        width: 72px;
+                        height: 72px;
+                        border-radius: 28px;
+                        background: Pal.primary;
+                        Image { source: Ic.check; colorize: Pal.on-primary; width: 40px; height: 40px; }
+                    }
+                }
+                Text {
+                    text: root.uninstall ? "Desinstalado" : (root.update ? "Actualización lista" : "¡Todo listo!");
+                    font-size: 24px;
+                    font-weight: 500;
+                    color: Pal.on-surface;
+                }
+                Text { text: root.message; font-size: 14px; color: Pal.on-surface-variant; wrap: word-wrap; }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    alignment: end;
+                    FilledBtn { text: (!root.uninstall && root.launch) ? "Abrir My Notepad" : "Cerrar"; clicked => { root.finish(); } }
+                }
+            }
+
+            // ── página 3: error ──
+            if root.page == 3: VerticalLayout {
+                spacing: 12px;
+                vertical-stretch: 1;
+                Text { text: "Algo salió mal"; font-size: 24px; font-weight: 500; color: Pal.error; }
+                Text { text: root.message; font-size: 14px; color: Pal.on-surface-variant; wrap: word-wrap; }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    alignment: end;
+                    FilledBtn { text: "Cerrar"; clicked => { root.close(); } }
+                }
+            }
+        }
+    }
+}

@@ -1,11 +1,6 @@
-import { Palette } from "std-widgets.slint";
+import { Pal, Ic, Spring, Ripple, IconBtn, FilledBtn, TextBtn, Toggle } from "common.slint";
+export { Pal }
 
-import "../assets/fonts/Roboto_400Regular.ttf";
-import "../assets/fonts/Roboto_500Medium.ttf";
-import "../assets/fonts/Roboto_700Bold.ttf";
-import "../assets/fonts/RobotoMono_400Regular.ttf";
-import "../assets/fonts/RobotoMono_500Medium.ttf";
-import "../assets/fonts/RobotoMono_700Bold.ttf";
 
 export struct TabItem { id: int, title: string, dirty: bool }
 export struct NoteRow { id: int, title: string, preview: string, date: string, active: bool }
@@ -14,225 +9,6 @@ export struct Tok { text: string, col: int, kind: int }
 export struct LineRow { toks: [Tok] }
 
 // ───────────────────────── Paleta Material 3 ─────────────────────────
-export global Pal {
-    in-out property <int> mode: 0; // 0 auto · 1 claro · 2 oscuro
-    in-out property <float> opacity: 0.96;
-    in-out property <int> palette: 0;
-    out property <bool> dark: mode == 2 || (mode == 0 && Palette.color-scheme == ColorScheme.dark);
-
-    out property <color> primary: dark ? (palette == 0 ? #b2c5ff : palette == 1 ? #74dd72 : palette == 2 ? #cfbcff : palette == 3 ? #ffb1c2 : palette == 4 ? #ffb59a : #00dfc6) : (palette == 0 ? #1057cd : palette == 1 ? #006e1b : palette == 2 ? #6a44c5 : palette == 3 ? #a93057 : palette == 4 ? #a73a03 : #006b5e);
-    out property <color> on-primary: dark ? (palette == 0 ? #002b72 : palette == 1 ? #003909 : palette == 2 ? #3a0092 : palette == 3 ? #66002b : palette == 4 ? #5b1b00 : #003730) : (palette == 0 ? #ffffff : palette == 1 ? #ffffff : palette == 2 ? #ffffff : palette == 3 ? #ffffff : palette == 4 ? #ffffff : #ffffff);
-    out property <color> primary-container: dark ? (palette == 0 ? #0040a1 : palette == 1 ? #005312 : palette == 2 ? #5128ab : palette == 3 ? #891540 : palette == 4 ? #802a00 : #005047) : (palette == 0 ? #dae2ff : palette == 1 ? #8ffa8b : palette == 2 ? #e9ddff : palette == 3 ? #ffd9df : palette == 4 ? #ffdbcf : #00fee2);
-    out property <color> on-primary-container: dark ? (palette == 0 ? #dae2ff : palette == 1 ? #8ffa8b : palette == 2 ? #e9ddff : palette == 3 ? #ffd9df : palette == 4 ? #ffdbcf : #00fee2) : (palette == 0 ? #001847 : palette == 1 ? #002204 : palette == 2 ? #22005d : palette == 3 ? #3f0018 : palette == 4 ? #380d00 : #00201b);
-    out property <color> secondary-container: dark ? (palette == 0 ? #353b4d : palette == 1 ? #303f2d : palette == 2 ? #3e384c : palette == 3 ? #4f343a : palette == 4 ? #50352b : #27403b) : (palette == 0 ? #dce2f9 : palette == 1 ? #d6e8ce : palette == 2 ? #e8def8 : palette == 3 ? #ffd9df : palette == 4 ? #ffdbcf : #cde8e1);
-    out property <color> on-secondary-container: dark ? (palette == 0 ? #b9bed5 : palette == 1 ? #b2c4ac : palette == 2 ? #c4bbd4 : palette == 3 ? #dcb6bc : palette == 4 ? #dfb6a8 : #aac5be) : (palette == 0 ? #4b5164 : palette == 1 ? #465643 : palette == 2 ? #554f63 : palette == 3 ? #674a50 : palette == 4 ? #694b40 : #3e5751);
-    out property <color> tertiary-container: dark ? (palette == 0 ? #e8cdfd : palette == 1 ? #edefac : palette == 2 ? #f4bfe3 : palette == 3 ? #f6cdf9 : palette == 4 ? #ffdf9b : #b7eaff) : (palette == 0 ? #e8cdfd : palette == 1 ? #fcfeb9 : palette == 2 ? #f4bfe3 : palette == 3 ? #f6cdf9 : palette == 4 ? #ffdf9b : #b7eaff);
-    out property <color> on-tertiary-container: dark ? (palette == 0 ? #56426a : palette == 1 ? #575a26 : palette == 2 ? #5f3956 : palette == 3 ? #604265 : palette == 4 ? #654f19 : #235869) : (palette == 0 ? #56426a : palette == 1 ? #60622d : palette == 2 ? #5f3956 : palette == 3 ? #604265 : palette == 4 ? #654f19 : #235869);
-    out property <color> surface-solid: dark ? (palette == 0 ? #0d0e12 : palette == 1 ? #0c0f0b : palette == 2 ? #0f0d12 : palette == 3 ? #130c0e : palette == 4 ? #130d0a : #0a0f0e) : (palette == 0 ? #faf8fe : palette == 1 ? #f8faf2 : palette == 2 ? #fdf7fe : palette == 3 ? #fff8f7 : palette == 4 ? #fff8f6 : #f6faf8);
-    out property <color> on-surface: dark ? (palette == 0 ? #e4e5f0 : palette == 1 ? #e1e8db : palette == 2 ? #eae3ef : palette == 3 ? #f7e0e3 : palette == 4 ? #f9e0d8 : #dde8e4) : (palette == 0 ? #30323b : palette == 1 ? #2e342b : palette == 2 ? #34313a : palette == 3 ? #3d2f31 : palette == 4 ? #3e2f2a : #2a3532);
-    out property <color> on-surface-variant: dark ? (palette == 0 ? #a9aab5 : palette == 1 ? #a6ada1 : palette == 2 ? #aea9b4 : palette == 3 ? #bba6a9 : palette == 4 ? #bca69f : #a2adaa) : (palette == 0 ? #5d5f68 : palette == 1 ? #5a6157 : palette == 2 ? #615d68 : palette == 3 ? #6c5b5e : palette == 4 ? #6d5b55 : #56615e);
-    out property <color> outline: dark ? (palette == 0 ? #73757f : palette == 1 ? #70786d : palette == 2 ? #78737e : palette == 3 ? #837174 : palette == 4 ? #84716b : #6d7875) : (palette == 0 ? #797a84 : palette == 1 ? #767d72 : palette == 2 ? #7d7983 : palette == 3 ? #887679 : palette == 4 ? #8a7770 : #727d7a);
-    out property <color> outline-variant: dark ? (palette == 0 ? #454850 : palette == 1 ? #434a40 : palette == 2 ? #4a4650 : palette == 3 ? #534447 : palette == 4 ? #55443f : #3f4a47) : (palette == 0 ? #b0b1bc : palette == 1 ? #adb4a8 : palette == 2 ? #b5b0bb : palette == 3 ? #c2adb0 : palette == 4 ? #c3ada6 : #a9b4b1);
-    out property <color> sc-low: (dark ? (palette == 0 ? #121318 : palette == 1 ? #10150f : palette == 2 ? #141218 : palette == 3 ? #1a1113 : palette == 4 ? #1a110e : #0e1513) : (palette == 0 ? #f4f3fa : palette == 1 ? #f1f5eb : palette == 2 ? #f8f1fa : palette == 3 ? #fff0f1 : palette == 4 ? #fff1ec : #eef5f2)).with-alpha(opacity);
-    out property <color> sc: dark ? (palette == 0 ? #181920 : palette == 1 ? #161b15 : palette == 2 ? #1b181f : palette == 3 ? #211719 : palette == 4 ? #221714 : #131b19) : (palette == 0 ? #ededf6 : palette == 1 ? #ebf0e5 : palette == 2 ? #f2ecf5 : palette == 3 ? #fde9eb : palette == 4 ? #feeae3 : #e7f0ec);
-    out property <color> sc-high: dark ? (palette == 0 ? #1d1f26 : palette == 1 ? #1c211a : palette == 2 ? #211e26 : palette == 3 ? #281d1f : palette == 4 ? #281d19 : #19211f) : (palette == 0 ? #e7e7f1 : palette == 1 ? #e4eade : palette == 2 ? #ece6f0 : palette == 3 ? #f8e3e6 : palette == 4 ? #fae4dd : #e1eae7);
-    out property <color> sc-highest: dark ? (palette == 0 ? #23262e : palette == 1 ? #21281f : palette == 2 ? #27242d : palette == 3 ? #2f2225 : palette == 4 ? #30231e : #1e2825) : (palette == 0 ? #e1e2ed : palette == 1 ? #dee5d8 : palette == 2 ? #e7e0ec : palette == 3 ? #f4dde0 : palette == 4 ? #f6ddd6 : #dae5e1);
-    out property <color> inverse-surface: dark ? (palette == 0 ? #faf8fe : palette == 1 ? #f8faf2 : palette == 2 ? #fdf7fe : palette == 3 ? #fff8f7 : palette == 4 ? #fff8f6 : #f6faf8) : (palette == 0 ? #0d0e12 : palette == 1 ? #0c0f0b : palette == 2 ? #0f0d12 : palette == 3 ? #130c0e : palette == 4 ? #130d0a : #0a0f0e);
-    out property <color> inverse-on-surface: dark ? (palette == 0 ? #545559 : palette == 1 ? #535650 : palette == 2 ? #575459 : palette == 3 ? #5c5354 : palette == 4 ? #5d534f : #515654) : (palette == 0 ? #9d9ca2 : palette == 1 ? #9b9e97 : palette == 2 ? #a09ba1 : palette == 3 ? #a69a9b : palette == 4 ? #a79a96 : #999e9c);
-    out property <color> inverse-primary: dark ? (palette == 0 ? #525e81 : palette == 1 ? #496645 : palette == 2 ? #645980 : palette == 3 ? #82515c : palette == 4 ? #845340 : #35685f) : (palette == 0 ? #b4c5f9 : palette == 1 ? #cdfac4 : palette == 2 ? #d4c3fd : palette == 3 ? #f8acbc : palette == 4 ? #fcae92 : #b8fff0);
-    out property <color> error: dark ? (palette == 0 ? #fa746f : palette == 1 ? #f97758 : palette == 2 ? #f97386 : palette == 3 ? #fa746f : palette == 4 ? #fa746f : #fa746f) : (palette == 0 ? #a83836 : palette == 1 ? #a73b21 : palette == 2 ? #a8364b : palette == 3 ? #a83836 : palette == 4 ? #a83836 : #a83836);
-    out property <color> error-container: dark ? (palette == 0 ? #871f21 : palette == 1 ? #85230a : palette == 2 ? #871c34 : palette == 3 ? #871f21 : palette == 4 ? #871f21 : #871f21) : (palette == 0 ? #fa746f : palette == 1 ? #fd795a : palette == 2 ? #f97386 : palette == 3 ? #fa746f : palette == 4 ? #fa746f : #fa746f);
-    out property <color> surface: surface-solid.with-alpha(opacity);
-    pure public function swatch(i: int) -> color { return i == 0 ? #1057cd : i == 1 ? #006e1b : i == 2 ? #6a44c5 : i == 3 ? #a93057 : i == 4 ? #a73a03 : #006b5e; }
-    out property <color> warn: dark ? #ffb870 : #9a4a00;
-    out property <color> scrim: dark ? #00000080 : #00000052;
-
-    pure public function syn(k: int) -> color {
-        if (k == 1) { return dark ? #dc8add : #813d9c; }
-        if (k == 2) { return dark ? #8ff0a4 : #1e7a4d; }
-        if (k == 3) { return dark ? #9a9ca3 : #6f7279; }
-        if (k == 4) { return dark ? #ffbe6f : #b04a00; }
-        if (k == 5) { return dark ? #a8c7fa : #0b57d0; }
-        if (k == 6) { return dark ? #ff938a : #a51d2d; }
-        return on-surface;
-    }
-}
-
-global Ic {
-    out property <image> add: @image-url("../assets/icons/add.svg");
-    out property <image> check: @image-url("../assets/icons/check.svg");
-    out property <image> close: @image-url("../assets/icons/close.svg");
-    out property <image> copy: @image-url("../assets/icons/content_copy.svg");
-    out property <image> square: @image-url("../assets/icons/crop_square.svg");
-    out property <image> delete: @image-url("../assets/icons/delete.svg");
-    out property <image> delete-forever: @image-url("../assets/icons/delete_forever.svg");
-    out property <image> description: @image-url("../assets/icons/description.svg");
-    out property <image> restore-win: @image-url("../assets/icons/filter_none.svg");
-    out property <image> folder-open: @image-url("../assets/icons/folder_open.svg");
-    out property <image> down: @image-url("../assets/icons/keyboard_arrow_down.svg");
-    out property <image> up: @image-url("../assets/icons/keyboard_arrow_up.svg");
-    out property <image> panel: @image-url("../assets/icons/left_panel_close.svg");
-    out property <image> restore: @image-url("../assets/icons/restore_from_trash.svg");
-    out property <image> save: @image-url("../assets/icons/save.svg");
-    out property <image> save-as: @image-url("../assets/icons/save_as.svg");
-    out property <image> search: @image-url("../assets/icons/search.svg");
-    out property <image> minimize: @image-url("../assets/icons/minimize.svg");
-    out property <image> settings: @image-url("../assets/icons/settings.svg");
-}
-
-// Easing "spring" de Material 3 Expressive
-global Spring {
-    out property <easing> fast: cubic-bezier(0.38, 1.21, 0.22, 1);
-    out property <easing> bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-// ───────────────────────── Componentes ─────────────────────────
-
-component Ripple inherits Rectangle {
-    in property <bool> pressed;
-    in property <length> px;
-    in property <length> py;
-    in property <color> tone: Pal.on-surface;
-    property <bool> grow: false;
-    clip: true;
-    changed pressed => {
-        if (self.pressed) { self.grow = true; }
-    }
-    Timer {
-        interval: 340ms;
-        running: root.grow && !root.pressed;
-        triggered => { root.grow = false; }
-    }
-    Rectangle {
-        width: root.grow ? max(root.width, root.height) * 2.6 : 0px;
-        height: self.width;
-        x: root.px - self.width / 2;
-        y: root.py - self.height / 2;
-        border-radius: self.width / 2;
-        background: root.tone;
-        opacity: root.pressed ? 0.16 : 0;
-        animate width { duration: 340ms; easing: ease-out; }
-        animate opacity { duration: 300ms; }
-    }
-}
-
-component IconBtn inherits Rectangle {
-    in property <image> icon;
-    in property <color> tint: Pal.on-surface-variant;
-    in property <length> size: 40px;
-    in property <length> icon-size: 24px;
-    in property <bool> active: false;
-    in property <bool> danger: false;
-    in property <bool> enabled: true;
-    in property <color> hover-tint: Pal.on-surface;
-    callback clicked;
-    out property <bool> hovered: ta.has-hover;
-    width: size;
-    height: size;
-    border-radius: ta.pressed ? size * 0.2 : (ta.has-hover ? size * 0.32 : size / 2);
-    background: root.danger && ta.has-hover ? Pal.error : (root.active ? Pal.secondary-container : (ta.pressed ? hover-tint.with-alpha(0.14) : (ta.has-hover ? hover-tint.with-alpha(0.08) : transparent)));
-    opacity: enabled ? 1 : 0.38;
-    animate border-radius { duration: 380ms; easing: Spring.fast; }
-    animate background { duration: 140ms; }
-    Ripple {
-        border-radius: parent.border-radius;
-        pressed: ta.pressed;
-        px: ta.pressed-x;
-        py: ta.pressed-y;
-        tone: root.hover-tint;
-    }
-    Image {
-        source: root.icon;
-        width: ta.pressed ? root.icon-size - 4px : root.icon-size;
-        height: self.width;
-        colorize: root.danger && ta.has-hover ? #ffffff : (root.active ? Pal.on-secondary-container : root.tint);
-        animate width { duration: 260ms; easing: Spring.bouncy; }
-    }
-    ta := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
-component FilledBtn inherits Rectangle {
-    in property <string> text;
-    in property <image> icon;
-    in property <color> bg: Pal.primary;
-    in property <color> fg: Pal.on-primary;
-    callback clicked;
-    height: 40px;
-    min-width: 64px;
-    border-radius: ta.pressed ? 12px : (ta.has-hover ? 16px : 20px);
-    background: bg;
-    drop-shadow-blur: ta.has-hover ? 8px : 0px;
-    drop-shadow-color: #00000040;
-    drop-shadow-offset-y: 2px;
-    animate border-radius { duration: 380ms; easing: Spring.fast; }
-    animate drop-shadow-blur { duration: 200ms; }
-    Rectangle {
-        background: ta.has-hover ? fg.with-alpha(0.08) : transparent;
-        border-radius: parent.border-radius;
-    }
-    Ripple {
-        border-radius: parent.border-radius;
-        pressed: ta.pressed;
-        px: ta.pressed-x;
-        py: ta.pressed-y;
-        tone: root.fg;
-    }
-    HorizontalLayout {
-        padding-left: 20px;
-        padding-right: 24px;
-        spacing: 8px;
-        alignment: center;
-        if root.icon.width > 0: Image {
-            source: root.icon;
-            colorize: root.fg;
-            width: 20px;
-            height: 20px;
-            y: (parent.height - self.height) / 2;
-        }
-        Text {
-            text: root.text;
-            color: root.fg;
-            font-size: 14px;
-            font-weight: 500;
-            vertical-alignment: center;
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
-component TextBtn inherits Rectangle {
-    in property <string> text;
-    in property <color> fg: Pal.primary;
-    callback clicked;
-    height: 40px;
-    border-radius: ta.pressed ? 10px : (ta.has-hover ? 14px : 20px);
-    background: ta.has-hover ? fg.with-alpha(0.08) : transparent;
-    animate border-radius { duration: 340ms; easing: Spring.fast; }
-    animate background { duration: 140ms; }
-    Ripple {
-        border-radius: parent.border-radius;
-        pressed: ta.pressed;
-        px: ta.pressed-x;
-        py: ta.pressed-y;
-        tone: root.fg;
-    }
-    HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
-        Text { text: root.text; color: root.fg; font-size: 14px; font-weight: 500; vertical-alignment: center; }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
 
 component Segmented inherits Rectangle {
     in property <[string]> items;
@@ -280,42 +56,6 @@ component Segmented inherits Rectangle {
         }
     }
 }
-
-component Toggle inherits Rectangle {
-    in-out property <bool> on;
-    callback toggled(bool);
-    width: 52px;
-    height: 32px;
-    border-radius: 16px;
-    background: on ? Pal.primary : Pal.sc-highest;
-    border-width: on ? 0px : 2px;
-    border-color: Pal.outline;
-    animate background { duration: 200ms; }
-    Rectangle {
-        width: ta.pressed ? 28px : (root.on ? 24px : 16px);
-        height: self.width;
-        border-radius: self.width / 2;
-        x: root.on ? parent.width - self.width - 4px : (32px - self.height) / 2 - 2px;
-        y: (parent.height - self.height) / 2;
-        background: root.on ? Pal.on-primary : Pal.outline;
-        animate x { duration: 350ms; easing: Spring.bouncy; }
-        animate width { duration: 250ms; easing: Spring.fast; }
-        if root.on: Image {
-            source: Ic.check;
-            colorize: Pal.primary;
-            width: 16px;
-            height: 16px;
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.on = !root.on;
-            root.toggled(root.on);
-        }
-    }
-}
-
 
 component Slide inherits Rectangle {
     in-out property <float> value; // 0..1
@@ -608,6 +348,35 @@ component Dialog inherits Rectangle {
     }
 }
 
+component MenuEntry inherits Rectangle {
+    in property <string> text;
+    in property <string> hint;
+    in property <bool> enabled: true;
+    callback activated;
+    height: 40px;
+    border-radius: ta.has-hover && enabled ? 12px : 8px;
+    background: ta.has-hover && enabled ? Pal.on-surface.with-alpha(0.1) : transparent;
+    opacity: enabled ? 1 : 0.38;
+    animate border-radius { duration: 250ms; easing: Spring.fast; }
+    Ripple {
+        border-radius: parent.border-radius;
+        pressed: ta.pressed && root.enabled;
+        px: ta.pressed-x;
+        py: ta.pressed-y;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        Text { text: root.text; font-size: 14px; color: Pal.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+        Text { text: root.hint; font-size: 12px; color: Pal.on-surface-variant; vertical-alignment: center; }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.activated(); }
+    }
+}
+
 // ───────────────────────── Editor ─────────────────────────
 component EditorView inherits Rectangle {
     in property <bool> code: false;
@@ -629,6 +398,7 @@ component EditorView inherits Rectangle {
         ti.clear-selection();
     }
     public function undo() { ti.undo(); }
+    property <bool> has-sel: ti.anchor-position-byte-offset != ti.cursor-position-byte-offset;
 
     property <length> fsz: code ? 14px : 16px;
     property <string> ff: code ? "Roboto Mono" : "Roboto";
@@ -638,6 +408,8 @@ component EditorView inherits Rectangle {
     property <length> caret-x;
     property <length> caret-y;
     property <bool> blink: true;
+    property <length> mx;
+    property <length> my;
 
     meas := Text { text: "M\nM"; font-size: root.fsz; font-family: root.ff; x: -2000px; opacity: 0; }
     meas2 := Text { text: "MMMMMMMMMMMMMMMMMMMM"; font-size: root.fsz; font-family: root.ff; x: -2000px; opacity: 0; }
@@ -652,6 +424,21 @@ component EditorView inherits Rectangle {
         interactive: false;
         content-width: root.code ? ti.x + ti.width + root.pad : self.width;
         content-height: ti.y + ti.height + 24px;
+
+        // clic derecho: menú contextual (TextInput ignora el botón derecho, así que llega aquí)
+        TouchArea {
+            x: 0px;
+            y: 0px;
+            width: max(fl.width, fl.content-width);
+            height: max(fl.height, fl.content-height);
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                    root.mx = min(self.mouse-x + fl.content-x, root.width - 236px);
+                    root.my = min(self.mouse-y + fl.content-y, root.height - 290px);
+                    ctx.show();
+                }
+            }
+        }
 
         // capa de colores
         if root.hl: Rectangle {
@@ -725,6 +512,33 @@ component EditorView inherits Rectangle {
             font-size: root.fsz;
             font-family: root.ff;
             color: Pal.on-surface-variant.with-alpha(0.6);
+        }
+    }
+
+    ctx := PopupWindow {
+        x: root.mx;
+        y: root.my;
+        width: 232px;
+        Rectangle {
+            background: Pal.sc-high;
+            border-radius: 16px;
+            border-width: 1px;
+            border-color: Pal.outline-variant;
+            drop-shadow-blur: 18px;
+            drop-shadow-color: #00000066;
+            drop-shadow-offset-y: 6px;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 2px;
+                MenuEntry { text: "Deshacer"; hint: "Ctrl+Z"; activated => { ti.focus(); ti.undo(); } }
+                MenuEntry { text: "Rehacer"; hint: "Ctrl+Y"; activated => { ti.focus(); ti.redo(); } }
+                Rectangle { height: 9px; Rectangle { y: 4px; height: 1px; background: Pal.outline-variant; } }
+                MenuEntry { text: "Cortar"; hint: "Ctrl+X"; enabled: root.has-sel; activated => { ti.focus(); ti.cut(); } }
+                MenuEntry { text: "Copiar"; hint: "Ctrl+C"; enabled: root.has-sel; activated => { ti.focus(); ti.copy(); } }
+                MenuEntry { text: "Pegar"; hint: "Ctrl+V"; activated => { ti.focus(); ti.paste(); } }
+                Rectangle { height: 9px; Rectangle { y: 4px; height: 1px; background: Pal.outline-variant; } }
+                MenuEntry { text: "Seleccionar todo"; hint: "Ctrl+A"; activated => { ti.focus(); ti.select-all(); } }
+            }
         }
     }
 

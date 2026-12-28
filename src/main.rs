@@ -525,7 +525,7 @@ impl App {
         self.save_window_state();
         self.persist();
         if let Some(p) = self.st.borrow_mut().installer.take() {
-            let _ = std::process::Command::new(p).args(["/SILENT", "/CLOSEAPPLICATIONS", "/NORESTART"]).spawn();
+            let _ = std::process::Command::new(p).args(["--update"]).spawn();
         }
         let _ = self.ui().hide();
     }
