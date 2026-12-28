@@ -284,7 +284,11 @@ fn apply_theme(ui: &SetupWindow) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let up = |a: &String| a.to_uppercase();
-    let mode = if args.iter().any(|a| a == "--uninstall") {
+    let is_uninstaller = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase().starts_with("desinstalar")))
+        .unwrap_or(false);
+    let mode = if is_uninstaller || args.iter().any(|a| a == "--uninstall") {
         Mode::Uninstall
     } else if args.iter().any(|a| a == "--update" || up(a).starts_with("/SILENT") || up(a).starts_with("/VERYSILENT")) {
         Mode::Update
