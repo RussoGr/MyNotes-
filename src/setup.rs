@@ -215,6 +215,24 @@ fn install(dir: &Path, desktop: bool, p: &dyn Fn(f32, &str)) -> Result<(), Strin
     Ok(())
 }
 
+static UNINSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// El desinstalador no puede borrarse a sí mismo mientras corre: al cerrarse lanza un script
+/// que reintenta borrar la carpeta hasta que Windows suelta el archivo.
+fn cleanup_later(dir: &Path) {
+    if !UNINSTALLED.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let d = dir.display();
+    let bat = format!(
+        "@echo off\r\nfor /L %%i in (1,1,30) do (\r\n  del /f /q \"{d}\\desinstalar.exe\" >nul 2>&1\r\n  rmdir /s /q \"{d}\" >nul 2>&1\r\n  if not exist \"{d}\" goto fin\r\n  ping -n 2 127.0.0.1 >nul\r\n)\r\n:fin\r\ndel \"%~f0\"\r\n"
+    );
+    let path = std::env::temp_dir().join("my-notepad-limpiar.bat");
+    if std::fs::write(&path, bat).is_ok() {
+        let _ = hidden(std::process::Command::new("cmd").args(["/C", &path.to_string_lossy()])).spawn();
+    }
+}
+
 fn uninstall(dir: &Path, p: &dyn Fn(f32, &str)) -> Result<(), String> {
     p(0.1, "Cerrando My Notepad…");
     run("taskkill", &["/IM", EXE, "/F"]);
@@ -242,9 +260,7 @@ fn uninstall(dir: &Path, p: &dyn Fn(f32, &str)) -> Result<(), String> {
             }
         }
     }
-    // el desinstalador no puede borrarse a sí mismo: se borra la carpeta un instante después
-    let cmd = format!("ping -n 3 127.0.0.1 >nul & rmdir /s /q \"{}\"", dir.display());
-    let _ = hidden(std::process::Command::new("cmd").args(["/C", &cmd])).spawn();
+    UNINSTALLED.store(true, std::sync::atomic::Ordering::SeqCst);
     p(1.0, "Listo");
     Ok(())
 }
@@ -362,12 +378,14 @@ fn main() {
             if mode != Mode::Uninstall && ui.get_launch() {
                 let _ = std::process::Command::new(install_dir().join(EXE)).spawn();
             }
+            cleanup_later(&install_dir());
             let _ = ui.hide();
         }
     });
     let weak = ui.as_weak();
     ui.on_close(move || {
         if let Some(ui) = weak.upgrade() {
+            cleanup_later(&install_dir());
             let _ = ui.hide();
         }
     });
