@@ -649,6 +649,7 @@ component EditorView inherits Rectangle {
     }
 
     fl := Flickable {
+        interactive: false;
         content-width: root.code ? ti.x + ti.width + root.pad : self.width;
         content-height: ti.y + ti.height + 24px;
 
