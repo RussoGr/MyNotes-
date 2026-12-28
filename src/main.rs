@@ -227,7 +227,7 @@ fn sh(s: impl Into<String>) -> SharedString {
 /// Pide a Windows 11 que redondee la ventana (así el difuminado respeta las esquinas).
 #[cfg(windows)]
 fn round_corners(h: &slint::WindowHandle) {
-    use slint::raw_window_handle_06::{HasWindowHandle, RawWindowHandle};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     #[link(name = "dwmapi")]
     extern "system" {
         fn DwmSetWindowAttribute(hwnd: *mut std::ffi::c_void, attr: u32, value: *const std::ffi::c_void, size: u32) -> i32;
