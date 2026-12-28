@@ -224,6 +224,26 @@ fn sh(s: impl Into<String>) -> SharedString {
     SharedString::from(s.into())
 }
 
+/// Pide a Windows 11 que redondee la ventana (así el difuminado respeta las esquinas).
+#[cfg(windows)]
+fn round_corners(h: &slint::WindowHandle) {
+    use slint::raw_window_handle_06::{HasWindowHandle, RawWindowHandle};
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmSetWindowAttribute(hwnd: *mut std::ffi::c_void, attr: u32, value: *const std::ffi::c_void, size: u32) -> i32;
+    }
+    if let Ok(wh) = h.window_handle() {
+        if let RawWindowHandle::Win32(w) = wh.as_raw() {
+            let pref: u32 = 2; // DWMWCP_ROUND
+            unsafe {
+                DwmSetWindowAttribute(w.hwnd.get() as *mut std::ffi::c_void, 33, &pref as *const u32 as *const std::ffi::c_void, 4);
+            }
+        }
+    }
+}
+#[cfg(not(windows))]
+fn round_corners(_h: &slint::WindowHandle) {}
+
 // ───────────────────────── Actualizaciones ─────────────────────────
 const REPO: &str = "RussoGr/Gnotepad";
 const BUILD_SHA: &str = match option_env!("GITHUB_SHA") {
@@ -1006,6 +1026,7 @@ impl App {
     fn apply_blur(&self) {
         let ui = self.ui();
         let h = ui.window().window_handle();
+        round_corners(&h);
         if ui.get_blur() {
             if window_vibrancy::apply_acrylic(&h, Some((0, 0, 0, 0))).is_err() {
                 let _ = window_vibrancy::apply_blur(&h, Some((0, 0, 0, 0)));

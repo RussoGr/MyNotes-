@@ -660,7 +660,7 @@ export component AppWindow inherits Window {
 
         Rectangle {
             clip: true;
-            border-radius: root.maximized ? 0px : 16px;
+            border-radius: root.maximized ? 0px : (root.blur ? 8px : 16px);
             animate border-radius { duration: 250ms; easing: Spring.fast; }
             background: Pal.surface;
             border-width: 1px;
