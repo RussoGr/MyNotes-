@@ -44,10 +44,11 @@ struct Prefs {
     win_w: f32,
     win_h: f32,
     maximized: bool,
+    blur: bool,
 }
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { mode: 0, opacity: 0.96, narrow: false, code: false, palette: 0, github_token: None, win_w: 0.0, win_h: 0.0, maximized: false }
+        Prefs { mode: 0, opacity: 0.96, narrow: false, code: false, palette: 0, github_token: None, win_w: 0.0, win_h: 0.0, maximized: false, blur: false }
     }
 }
 
@@ -94,6 +95,7 @@ struct App {
     t_persist: Timer,
     t_toast: Timer,
     t_arm: Timer,
+    t_blur: Timer,
     tabs_m: Rc<VecModel<TabItem>>,
     notes_m: Rc<VecModel<NoteRow>>,
     trash_m: Rc<VecModel<TrashRow>>,
@@ -982,17 +984,36 @@ impl App {
         pal.set_palette(p.palette);
         ui.set_narrow(p.narrow);
         ui.set_code_mode(p.code);
+        ui.set_blur(p.blur);
     }
 
     fn prefs_changed(self: &Rc<Self>) {
         let ui = self.ui();
         let pal = ui.global::<Pal>();
+        let old_blur = self.st.borrow().data.prefs.blur;
         {
             let mut st = self.st.borrow_mut();
-            st.data.prefs = Prefs { mode: pal.get_mode(), opacity: pal.get_opacity(), narrow: ui.get_narrow(), code: ui.get_code_mode(), palette: pal.get_palette(), github_token: st.data.prefs.github_token.clone(), win_w: st.data.prefs.win_w, win_h: st.data.prefs.win_h, maximized: st.data.prefs.maximized };
+            st.data.prefs = Prefs { mode: pal.get_mode(), opacity: pal.get_opacity(), narrow: ui.get_narrow(), code: ui.get_code_mode(), palette: pal.get_palette(), github_token: st.data.prefs.github_token.clone(), win_w: st.data.prefs.win_w, win_h: st.data.prefs.win_h, maximized: st.data.prefs.maximized, blur: ui.get_blur() };
         }
         self.retokenize();
         self.schedule_persist();
+        if old_blur != ui.get_blur() {
+            self.apply_blur();
+        }
+    }
+
+    /// Difuminado del fondo (acrílico de Windows). En otros sistemas no hace nada.
+    fn apply_blur(&self) {
+        let ui = self.ui();
+        let h = ui.window().window_handle();
+        if ui.get_blur() {
+            if window_vibrancy::apply_acrylic(&h, Some((0, 0, 0, 0))).is_err() {
+                let _ = window_vibrancy::apply_blur(&h, Some((0, 0, 0, 0)));
+            }
+        } else {
+            let _ = window_vibrancy::clear_acrylic(&h);
+            let _ = window_vibrancy::clear_blur(&h);
+        }
     }
 }
 
@@ -1017,6 +1038,7 @@ fn main() {
         t_persist: Timer::default(),
         t_toast: Timer::default(),
         t_arm: Timer::default(),
+        t_blur: Timer::default(),
         tabs_m: Rc::new(VecModel::default()),
         notes_m: Rc::new(VecModel::default()),
         trash_m: Rc::new(VecModel::default()),
@@ -1134,6 +1156,10 @@ fn main() {
     }
 
     app.apply_prefs_to_ui();
+    {
+        let a = app.clone();
+        app.t_blur.start(TimerMode::SingleShot, Duration::from_millis(500), move || a.apply_blur());
+    }
     {
         let p = app.st.borrow().data.prefs.clone();
         if p.win_w >= 300.0 && p.win_h >= 300.0 {
